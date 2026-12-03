@@ -216,3 +216,25 @@
   font-size: 0.7rem;
   font-weight: 600;
 }
+
+/* Horario extra: fecha puntual en la que el barbero toma turnos fuera de lo habitual. */
+.ag-extra {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border: 1px dashed rgb(52 211 153 / 0.6);
+  background: rgb(52 211 153 / 0.07);
+}
+.ag-extra__label {
+  display: inline-block;
+  margin: 0.35rem 0 0 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.35rem;
+  background: #064e3b;
+  color: #d1fae5;
+  font-size: 0.65rem;
+  font-weight: 600;
+}

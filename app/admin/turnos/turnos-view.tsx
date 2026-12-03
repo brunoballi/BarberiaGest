@@ -14,6 +14,8 @@ import {
   setAppointmentStatus,
   APPOINTMENT_STATUS_LABELS,
   getScheduleExceptions,
+  getScheduleExtras,
+  type ScheduleExtra,
   getBranchSchedules,
   type BarberSchedule,
   type AgendaAppointment,
@@ -38,6 +40,8 @@ import AgendaGrid from './agenda-grid'
 import AgendaMes from './agenda-mes'
 import AgendaRango, { diasDelRango, limitesDelRango, moverRango, tituloDelRango, type Rango } from './agenda-rango'
 import BloqueosResumen from './bloqueos-resumen'
+import ExcepcionModal from '@/app/admin/bloqueos/excepcion-modal'
+import ExtrasResumen from './extras-resumen'
 import '../admin-dashboard.css'
 
 function todayISO(): string {
@@ -86,6 +90,9 @@ export default function TurnosView() {
   const [bloqueosProximos, setBloqueosProximos] = useState<ScheduleException[]>([])
   // Horario de atención de la sucursal: define el rango de horas de la grilla.
   const [businessHours, setBusinessHours] = useState<DayHours[] | undefined>(undefined)
+  // Horarios extra desde el día visto en adelante, y el formulario de excepciones.
+  const [extras, setExtras] = useState<ScheduleExtra[]>([])
+  const [showExcepcion, setShowExcepcion] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadingAgenda, setLoadingAgenda] = useState(false)
   // Filtros de la agenda: un barbero ('' = todos) y el período (día en grilla, semana o mes en lista).
@@ -104,11 +111,13 @@ export default function TurnosView() {
   const cargarAgenda = useCallback(async (bId: string, d: string) => {
     setLoadingAgenda(true)
     try {
-      const [filas, excepciones] = await Promise.all([
+      const [filas, excepciones, horariosExtra] = await Promise.all([
         getAdminAgenda(bId, d),
         // Los bloqueos son un extra visual: si fallan, la agenda se ve igual.
         getScheduleExceptions(bId, d).catch(() => [] as ScheduleException[]),
+        getScheduleExtras(bId, d).catch(() => [] as ScheduleExtra[]),
       ])
+      setExtras(horariosExtra)
       setAgenda(filas)
       setBloqueos(excepciones.filter((x) => x.exception_date === d))
       setBloqueosProximos(excepciones)
@@ -202,6 +211,7 @@ export default function TurnosView() {
       { table: 'appointment_services' },
       { table: 'schedule_exceptions', filter: `branch_id=eq.${branchId}` },
       { table: 'barber_schedules' },
+      { table: 'schedule_extras', filter: `branch_id=eq.${branchId}` },
     ],
     () => {
       if (!branchId) return
@@ -281,14 +291,24 @@ export default function TurnosView() {
           <h1 className="text-2xl font-bold text-[var(--text)]">Agenda</h1>
           <p className="text-[var(--text-muted)] text-sm mt-1">{barbers.length} {barbers.length === 1 ? 'barbero activo' : 'barberos activos'} · tocá un turno para ver el detalle</p>
         </div>
-        {barbers.length > 0 && services.length > 0 && (
-          <button
-            onClick={() => setShowNew(true)}
-            className="inline-flex items-center gap-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold px-4 py-2.5 rounded-lg text-sm transition-colors"
-          >
-            <span className="text-lg leading-none">+</span>
-            Nuevo turno
-          </button>
+        {barbers.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setShowExcepcion(true)}
+              className="inline-flex items-center gap-2 border border-[var(--border-mid)] text-[var(--text)] hover:bg-[var(--bg3)] px-4 py-2.5 rounded-lg text-sm transition-colors"
+            >
+              Excepción de horario
+            </button>
+            {services.length > 0 && (
+              <button
+                onClick={() => setShowNew(true)}
+                className="inline-flex items-center gap-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold px-4 py-2.5 rounded-lg text-sm transition-colors"
+              >
+                <span className="text-lg leading-none">+</span>
+                Nuevo turno
+              </button>
+            )}
+          </div>
         )}
       </div>
 
@@ -416,7 +436,13 @@ export default function TurnosView() {
             date={date}
             quien={quienBloquea}
           />
-          <AgendaGrid barbers={barberosVisibles} appointments={agenda} date={date} bloqueos={bloqueos.filter(delFiltro)} businessHours={businessHours} horarios={horarios} onSelect={setSelected} />
+          <ExtrasResumen
+            extras={extras.filter((x) => !filtroBarbero || x.barber_id === filtroBarbero)}
+            date={date}
+            quien={(x) => barberById.get(x.barber_id)?.full_name ?? 'Un barbero'}
+            onQuitado={() => void recargar()}
+          />
+          <AgendaGrid extras={extras.filter((x) => x.extra_date === date)} barbers={barberosVisibles} appointments={agenda} date={date} bloqueos={bloqueos.filter(delFiltro)} businessHours={businessHours} horarios={horarios} onSelect={setSelected} />
           {agenda.filter((a) => !filtroBarbero || a.barber_id === filtroBarbero).every((a) => a.status === 'cancelado') && (
             <p className="text-[var(--text-muted)] text-sm text-center">No hay turnos este día.</p>
           )}
@@ -467,6 +493,17 @@ export default function TurnosView() {
           </div>
         )
       })()}
+
+      {showExcepcion && (
+        <ExcepcionModal
+          branchId={branchId}
+          barbers={barbers}
+          defaultDate={date < todayISO() ? todayISO() : date}
+          defaultBarberId={filtroBarbero}
+          onClose={() => setShowExcepcion(false)}
+          onSaved={() => { setShowExcepcion(false); void recargar() }}
+        />
+      )}
 
       {showNew && (
         <NewAppointmentModal

@@ -7,6 +7,10 @@ import type { ServiceCatalog } from '@/lib/supabase/database.types'
 import {
   getBarberAgenda,
   getScheduleExceptions,
+  getScheduleExtras,
+  createScheduleExceptionSeries,
+  deleteScheduleExceptionSeries,
+  type ScheduleExtra,
   getBarberSchedules,
   type BarberSchedule,
   createAppointmentBarber,
@@ -22,11 +26,13 @@ import {
   type ScheduleException,
 } from '@/lib/supabase/appointments'
 import { useRealtimeRefresh } from '@/lib/hooks/use-realtime-refresh'
-import { errorDialog, confirmDialog } from '@/lib/confirm-dialog'
+import { errorDialog, confirmDialog, alertDialog } from '@/lib/confirm-dialog'
 import AgendaGrid from '@/app/admin/turnos/agenda-grid'
 import AgendaMes from '@/app/admin/turnos/agenda-mes'
 import { diasDelRango, limitesDelRango, moverRango, tituloDelRango } from '@/app/admin/turnos/agenda-rango'
 import BloqueosResumen from '@/app/admin/turnos/bloqueos-resumen'
+import ExtrasResumen from '@/app/admin/turnos/extras-resumen'
+import { avisoDeTurnos } from '@/app/admin/bloqueos/excepcion-modal'
 import { getPublicBranch, type DayHours } from '@/lib/supabase/booking'
 import { AVISOS_BARBERO, motivoNoAvisable, type TipoAvisoBarbero } from '@/lib/aviso-barbero'
 
@@ -67,6 +73,8 @@ interface BarberAgendaViewProps {
    * ata al horario de atención de esa sucursal. */
   branchId: string
   barber: { id: string; full_name: string; avatar_url?: string | null }
+  /** La cuenta que inició sesión: difiere de `barber.id` si es un admin en su vista de barbero. */
+  accountId: string
   /** El plan no incluye turnero -- se muestra el aviso, nunca se esconde la
    * pestaña (mismo criterio que Mantenimiento). */
   locked: boolean
@@ -84,7 +92,7 @@ interface BarberAgendaViewProps {
  * horario. La garantía de que dos turnos no se pisan sigue viviendo en la
  * base, no acá.
  */
-export default function BarberAgendaView({ services, branchId, barber, locked, onBack, onPrecarga }: BarberAgendaViewProps) {
+export default function BarberAgendaView({ services, branchId, barber, accountId, locked, onBack, onPrecarga }: BarberAgendaViewProps) {
   const [date, setDate] = useState(todayISO())
   const [agenda, setAgenda] = useState<BarberAgendaAppointment[]>([])
   const [loading, setLoading] = useState(true)
@@ -100,6 +108,7 @@ export default function BarberAgendaView({ services, branchId, barber, locked, o
   const [horarios, setHorarios] = useState<BarberSchedule[] | undefined>(undefined)
   const [bloqueosProximos, setBloqueosProximos] = useState<ScheduleException[]>([])
   const [businessHours, setBusinessHours] = useState<DayHours[] | undefined>(undefined)
+  const [extras, setExtras] = useState<ScheduleExtra[]>([])
   // Vista: el día en grilla horaria o el mes completo como calendario.
   const [vista, setVista] = useState<'dia' | 'mes'>('dia')
   const [turnosMes, setTurnosMes] = useState<BarberAgendaAppointment[]>([])
@@ -124,6 +133,12 @@ export default function BarberAgendaView({ services, branchId, barber, locked, o
     setLoading(true)
     setError(null)
     try {
+      // Horarios extra que le habilitó el admin: si fallan, la agenda se ve igual.
+      if (branchId) {
+        void getScheduleExtras(branchId, d)
+          .then((xs) => setExtras(xs.filter((x) => x.barber_id === barber.id)))
+          .catch(() => setExtras([]))
+      }
       const [filas, excepciones] = await Promise.all([
         getBarberAgenda(d),
         // Los bloqueos (propios y de toda la sucursal) son un extra visual: si fallan, la agenda se ve igual.
@@ -184,6 +199,7 @@ export default function BarberAgendaView({ services, branchId, barber, locked, o
       { table: 'appointment_services' },
       { table: 'schedule_exceptions', filter: `branch_id=eq.${branchId}` },
       { table: 'barber_schedules', filter: `barber_id=eq.${barber.id}` },
+      { table: 'schedule_extras', filter: `branch_id=eq.${branchId}` },
     ],
     () => {
       getBarberSchedules(barber.id).then(setHorarios).catch(() => {})
@@ -202,8 +218,10 @@ export default function BarberAgendaView({ services, branchId, barber, locked, o
   }
 
   // Solo se gestionan los bloqueos que cargó el propio barbero; los de toda la sucursal y los que
-  // le puso el admin se ven pero no se tocan (la base lo exige igual: migración 112).
-  const esMio = (x: ScheduleException) => x.barber_id === barber.id && x.created_by === barber.id
+  // le puso el admin se ven pero no se tocan (la base lo exige igual: migración 112). Cuando un admin
+  // entra a su vista de barbero, los que cargó desde acá quedan firmados por su cuenta (accountId).
+  const esMio = (x: ScheduleException) =>
+    x.barber_id === barber.id && (x.created_by === barber.id || x.created_by === accountId)
 
   async function quitarBloqueo(x: ScheduleException) {
     const franjaTxt = x.closed_all_day || !x.start_time || !x.end_time
@@ -220,6 +238,22 @@ export default function BarberAgendaView({ services, branchId, barber, locked, o
       await recargar()
     } catch (e) {
       void errorDialog(e instanceof Error ? e.message : 'No se pudo quitar el bloqueo')
+    }
+  }
+
+  async function quitarRepeticion(x: ScheduleException) {
+    if (!x.serie_id) return
+    if (!(await confirmDialog({
+      title: 'Quitar repetición',
+      message: `¿Quitar tu bloqueo repetido desde el ${x.exception_date.split('-').reverse().join('/')} en adelante? Esos horarios vuelven a quedar disponibles para reservar.`,
+      danger: true,
+      confirmLabel: 'Quitar repetición',
+    }))) return
+    try {
+      await deleteScheduleExceptionSeries(x.serie_id, x.exception_date)
+      await recargar()
+    } catch (e) {
+      void errorDialog(e instanceof Error ? e.message : 'No se pudo quitar la repetición')
     }
   }
 
@@ -371,8 +405,11 @@ export default function BarberAgendaView({ services, branchId, barber, locked, o
               puedeGestionar={esMio}
               onEditar={setEditingBlock}
               onQuitar={(x) => void quitarBloqueo(x)}
+              onQuitarSerie={(x) => void quitarRepeticion(x)}
             />
+            <ExtrasResumen extras={extras} date={date} quien={() => 'Vos'} />
             <AgendaGrid
+              extras={extras.filter((x) => x.extra_date === date)}
               barbers={[barber]}
               appointments={agenda.map((a) => ({ ...a, barber_id: barber.id }))}
               date={date}
@@ -424,6 +461,8 @@ export default function BarberAgendaView({ services, branchId, barber, locked, o
       {(showBlock || editingBlock) && (
         <BlockScheduleModal
           key={editingBlock?.id ?? 'nuevo'}
+          branchId={branchId}
+          barberId={barber.id}
           defaultDate={editingBlock?.exception_date ?? date}
           editing={editingBlock}
           onClose={() => { setShowBlock(false); setEditingBlock(null) }}
@@ -849,11 +888,15 @@ function franjaSeSuperpone(appt: BarberAgendaAppointment, allDay: boolean, start
 
 /** Crea un bloqueo propio o, con `editing`, edita uno que ya cargó el barbero. */
 function BlockScheduleModal({
+  branchId,
+  barberId,
   defaultDate,
   editing,
   onClose,
   onBlocked,
 }: {
+  branchId: string
+  barberId: string
   defaultDate: string
   editing?: ScheduleException | null
   onClose: () => void
@@ -864,6 +907,9 @@ function BlockScheduleModal({
   const [startTime, setStartTime] = useState(editing?.start_time?.slice(0, 5) ?? '18:00')
   const [endTime, setEndTime] = useState(editing?.end_time?.slice(0, 5) ?? '21:00')
   const [reason, setReason] = useState(editing?.reason ?? '')
+  // Repetición (solo al crear): no repetir, varios días seguidos o cada semana.
+  const [repeat, setRepeat] = useState<0 | 1 | 7>(0)
+  const [until, setUntil] = useState(defaultDate)
   const [checking, setChecking] = useState(false)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -889,7 +935,15 @@ function BlockScheduleModal({
         reason: reason.trim() || null,
       }
       if (editing) await updateScheduleException({ id: editing.id, ...datos })
-      else await createScheduleExceptionBarber(datos)
+      else if (repeat === 0) await createScheduleExceptionBarber(datos)
+      else {
+        const r = await createScheduleExceptionSeries({
+          branchId, barberId, from: date, until, everyDays: repeat,
+          closedAllDay: allDay, startTime: datos.startTime, endTime: datos.endTime, reason: datos.reason,
+        })
+        const aviso = avisoDeTurnos(r)
+        if (aviso) await alertDialog({ title: 'Horario bloqueado', message: aviso })
+      }
       onBlocked()
     } catch (e) {
       const msg = e instanceof Error ? e.message : editing ? 'Error al guardar el bloqueo' : 'Error al bloquear el horario'
@@ -908,7 +962,19 @@ function BlockScheduleModal({
       void errorDialog(msg)
       return
     }
+    if (!editing && repeat !== 0 && until < date) {
+      const msg = 'La fecha "hasta" no puede ser anterior a la primera'
+      setErr(msg)
+      void errorDialog(msg)
+      return
+    }
     setErr(null)
+
+    // Con repetición los turnos adentro se avisan después de guardar (son muchas fechas).
+    if (!editing && repeat !== 0) {
+      await submitBloqueo()
+      return
+    }
 
     // Ya se mostraron los conflictos y el barbero eligió seguir igual --
     // esta vez sí se manda el bloqueo.
@@ -983,6 +1049,27 @@ function BlockScheduleModal({
                 <input type="date" value={date} onChange={(e) => { setDate(e.target.value); resetConflicts() }}
                   className="w-full bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
               </div>
+
+              {!editing && (
+                <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
+                  <div>
+                    <p className="section-label mb-1">Repetir</p>
+                    <select value={repeat} onChange={(e) => { setRepeat(Number(e.target.value) as 0 | 1 | 7); resetConflicts() }}
+                      className="w-full bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500">
+                      <option value={0}>No se repite</option>
+                      <option value={1}>Todos los días</option>
+                      <option value={7}>Cada semana</option>
+                    </select>
+                  </div>
+                  {repeat !== 0 && (
+                    <div>
+                      <p className="section-label mb-1">Hasta el día</p>
+                      <input type="date" required min={date} value={until} onChange={(e) => setUntil(e.target.value)}
+                        className="w-full bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
+                    </div>
+                  )}
+                </div>
+              )}
 
               <label className="flex items-center gap-2 cursor-pointer select-none">
                 <input type="checkbox" checked={allDay} onChange={(e) => { setAllDay(e.target.checked); resetConflicts() }} className="w-4 h-4 accent-amber-500" />

@@ -16,6 +16,7 @@ import {
 } from '@/lib/supabase/database.types'
 import {
   getCurrentProfile,
+  getLinkedBarberProfile,
   handleMissingProfile,
   getOpenWeek,
   getWeeksByBranch,
@@ -148,7 +149,10 @@ type View = 'home' | 'register' | 'success' | 'settlements' | 'maintenance' | 'a
 // ─────────────────────────────────────────────────────────────────────────
 export default function BarberMobileView() {
   const [view, setView] = useState<View>('home')
+  // `profile` es el barbero cuya vista se muestra. `account` es la cuenta que inició sesión: es otra
+  // cuando un admin entra a su vista de barbero (dos cuentas de la misma sucursal).
   const [profile, setProfile] = useState<Profile | null>(null)
+  const [account, setAccount] = useState<Profile | null>(null)
   const [week, setWeek] = useState<Week | null>(null)
   const [weekClosed, setWeekClosed] = useState(false) // liquidación confirmed/paid → semana cerrada para este barbero
   const [transactions, setTransactions] = useState<Transaction[]>([])
@@ -160,7 +164,7 @@ export default function BarberMobileView() {
   const activeServices = (servicesQuery.data ?? []).filter((s) => s.is_active)
   const services: ServiceOption[] = activeServices.length > 0 ? activeServices : DEFAULT_SERVICES
   // Agenda del turnero (en prueba): solo para el usuario desarrollador. Servicios reservables y con duración.
-  const turneroOn = canUseTurnero(profile?.id)
+  const turneroOn = canUseTurnero(account?.id)
   const bookableServices = activeServices.filter((s) => s.is_bookable && s.duration_min != null)
   const [settlements, setSettlements] = useState<SettlementWithBarber[]>([])
   const [settlementsLoaded, setSettlementsLoaded] = useState(false)
@@ -242,8 +246,10 @@ export default function BarberMobileView() {
       setLoading(true)
       setError(null)
 
-      const p = await getCurrentProfile()
-      if (!p) { setError(await handleMissingProfile()); return }
+      const yo = await getCurrentProfile()
+      if (!yo) { setError(await handleMissingProfile()); return }
+      const p = yo.role === 'admin' && !yo.is_barber ? (await getLinkedBarberProfile()) ?? yo : yo
+      setAccount(yo)
       setProfile(p)
 
       // El popup de opinión a Flowi queda apagado para los barberos: las reseñas las dejan
@@ -645,7 +651,7 @@ export default function BarberMobileView() {
         setEditingTx(null)
         setView('home')
       } else {
-        const tx = await registerCut(payload, profile, week.id)
+        const tx = await registerCut(payload, profile, week.id, account?.id)
         setLastRegistered(tx)
         setTransactions((prev) => [tx, ...prev])
         if (precargaAppointmentId) {
@@ -720,7 +726,7 @@ export default function BarberMobileView() {
         amount,
         advance_date: todayLocal(),
         reason: advanceReason.trim() || null,
-        registered_by: profile.id,
+        registered_by: account?.id ?? profile.id,
       })
       setAdvanceDone(true)
       setAdvanceAmount('')
@@ -841,9 +847,9 @@ export default function BarberMobileView() {
       name: profile?.full_name ?? '',
       turnero: turneroOn,
       advances: advancesAllowed,
-      isAdmin: profile?.role === 'admin',
+      isAdmin: account?.role === 'admin',
     })
-  }, [view, profile?.full_name, profile?.role, turneroOn, advancesAllowed])
+  }, [view, profile?.full_name, account?.role, turneroOn, advancesAllowed])
   useEffect(() => resetBarberNavState, [])
 
   const navGoRef = useRef<(target: BarberNavTarget) => void>(() => {})
@@ -1365,6 +1371,7 @@ export default function BarberMobileView() {
         services={bookableServices}
         branchId={profile.branch_id}
         barber={{ id: profile.id, full_name: profile.full_name, avatar_url: profile.avatar_url }}
+        accountId={account?.id ?? profile.id}
         locked={false}
         onBack={() => setView('home')}
         onPrecarga={handlePrecarga}

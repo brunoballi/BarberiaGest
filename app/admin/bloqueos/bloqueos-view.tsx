@@ -7,12 +7,17 @@ import { useRealtimeRefresh } from '@/lib/hooks/use-realtime-refresh'
 import { getAllBarbersByBranch } from '@/lib/supabase/supabase.client'
 import {
   deleteScheduleException,
+  deleteScheduleExceptionSeries,
   getScheduleExceptions,
+  getScheduleExtras,
+  type ScheduleExtra,
   updateScheduleException,
   type ScheduleException,
 } from '@/lib/supabase/appointments'
 import type { Profile } from '@/lib/supabase/database.types'
 import { confirmDialog, errorDialog } from '@/lib/confirm-dialog'
+import ExtrasResumen from '@/app/admin/turnos/extras-resumen'
+import ExcepcionModal from './excepcion-modal'
 
 function todayISO(): string {
   const d = new Date()
@@ -152,10 +157,14 @@ export default function BloqueosView() {
   const [quien, setQuien] = useState(TODOS)
   const [periodo, setPeriodo] = useState<'proximos' | 'mes' | 'pasados'>('proximos')
   const [editando, setEditando] = useState<ScheduleException | null>(null)
+  const [extras, setExtras] = useState<ScheduleExtra[]>([])
+  const [nueva, setNueva] = useState(false)
 
   const desde = periodo === 'pasados' ? addDaysISO(todayISO(), -90) : todayISO()
 
   const cargar = useCallback(async (bId: string, d: string) => {
+    // Los horarios extra son siempre de hoy en adelante; si fallan, los bloqueos se ven igual.
+    void getScheduleExtras(bId, todayISO()).then(setExtras).catch(() => setExtras([]))
     try {
       setItems(await getScheduleExceptions(bId, d))
       setError(null)
@@ -179,7 +188,10 @@ export default function BloqueosView() {
 
   useRealtimeRefresh(
     branchId ? `bloqueos-${branchId}` : null,
-    [{ table: 'schedule_exceptions', filter: `branch_id=eq.${branchId}` }],
+    [
+      { table: 'schedule_exceptions', filter: `branch_id=eq.${branchId}` },
+      { table: 'schedule_extras', filter: `branch_id=eq.${branchId}` },
+    ],
     () => void cargar(branchId, desde),
   )
 
@@ -227,6 +239,23 @@ export default function BloqueosView() {
     }
   }
 
+  async function borrarSerie(x: ScheduleException) {
+    if (!x.serie_id) return
+    const siguientes = items.filter((y) => y.serie_id === x.serie_id && y.exception_date >= x.exception_date).length
+    if (!(await confirmDialog({
+      title: 'Quitar repetición',
+      message: `¿Quitar ${siguientes === 1 ? 'el bloqueo' : `los ${siguientes} bloqueos`} de ${nombre(x)} (${franja(x).toLowerCase()}) desde el ${fechaLarga(x.exception_date)} en adelante? Esos horarios vuelven a quedar disponibles para reservar.`,
+      danger: true,
+      confirmLabel: 'Quitar repetición',
+    }))) return
+    try {
+      await deleteScheduleExceptionSeries(x.serie_id, x.exception_date)
+      await cargar(branchId, desde)
+    } catch (e) {
+      await errorDialog(e instanceof Error ? e.message : 'No se pudo quitar la repetición')
+    }
+  }
+
   if (loading) return <div className="flex items-center justify-center h-64 text-[var(--text-muted)]">Cargando bloqueos...</div>
 
   const selectCls =
@@ -234,11 +263,19 @@ export default function BloqueosView() {
 
   return (
     <div className="w-full px-4 py-8 space-y-6">
-      <div className="flowi-page-header">
-        <h1 className="text-2xl font-bold text-[var(--text)]">Bloqueos</h1>
-        <p className="text-[var(--text-muted)] text-sm mt-1">
-          Los horarios en que no se toman turnos: los que cargan los barberos, los de un barbero puntual y los de toda la sucursal.
-        </p>
+      <div className="flowi-page-header flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-[var(--text)]">Bloqueos</h1>
+          <p className="text-[var(--text-muted)] text-sm mt-1">
+            Excepciones de la agenda, sin tocar los horarios habituales: horarios en que no se toman turnos y horarios extra.
+          </p>
+        </div>
+        <button
+          onClick={() => setNueva(true)}
+          className="self-start sm:self-auto bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold px-4 py-2.5 rounded-lg text-sm"
+        >
+          + Nueva excepción
+        </button>
       </div>
 
       {error && <div className="text-red-400 text-sm">{error}</div>}
@@ -258,6 +295,12 @@ export default function BloqueosView() {
         </select>
         <span className="text-xs text-[var(--text-muted)]">{visibles.length} {visibles.length === 1 ? 'bloqueo' : 'bloqueos'}</span>
       </div>
+
+      <ExtrasResumen
+        extras={extras.filter((x) => quien === TODOS || x.barber_id === quien)}
+        quien={(x) => barbers.find((b) => b.id === x.barber_id)?.full_name ?? 'Un barbero'}
+        onQuitado={() => void cargar(branchId, desde)}
+      />
 
       {porDia.length === 0 ? (
         <div className="bg-[var(--bg2)] border border-[var(--border)] rounded-xl px-5 py-10 text-center">
@@ -281,11 +324,12 @@ export default function BloqueosView() {
                       </p>
                       <p className="text-xs text-[var(--text-muted)] truncate">
                         {x.reason || 'Sin motivo'}
+                        {x.serie_id ? ' · se repite' : ''}
                         {x.barber_id && x.created_by === x.barber_id ? ' · lo cargó el barbero' : ''}
                       </p>
                     </div>
                     {x.exception_date >= hoy && (
-                      <div className="shrink-0 flex gap-2">
+                      <div className="shrink-0 flex flex-wrap justify-end gap-2">
                         <button
                           onClick={() => setEditando(x)}
                           className="text-xs px-3 py-1.5 rounded-lg border border-[var(--border-mid)] text-[var(--text)] hover:bg-[var(--bg3)]"
@@ -298,6 +342,14 @@ export default function BloqueosView() {
                         >
                           Quitar
                         </button>
+                        {x.serie_id && (
+                          <button
+                            onClick={() => void borrarSerie(x)}
+                            className="text-xs px-3 py-1.5 rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/10"
+                          >
+                            Quitar este y los siguientes
+                          </button>
+                        )}
                       </div>
                     )}
                   </li>
@@ -306,6 +358,17 @@ export default function BloqueosView() {
             </section>
           ))}
         </div>
+      )}
+
+      {nueva && (
+        <ExcepcionModal
+          branchId={branchId}
+          barbers={barbers}
+          defaultDate={todayISO()}
+          defaultBarberId={quien === TODOS || quien === SUCURSAL ? '' : quien}
+          onClose={() => setNueva(false)}
+          onSaved={() => { setNueva(false); void cargar(branchId, desde) }}
+        />
       )}
 
       {editando && (

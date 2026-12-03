@@ -32,6 +32,7 @@ export default function BloqueosResumen({
   puedeGestionar,
   onEditar,
   onQuitar,
+  onQuitarSerie,
 }: {
   bloqueos: ScheduleException[]
   date: string
@@ -39,6 +40,8 @@ export default function BloqueosResumen({
   puedeGestionar?: (x: ScheduleException) => boolean
   onEditar?: (x: ScheduleException) => void
   onQuitar?: (x: ScheduleException) => void
+  /** Para los bloqueos repetidos: quitar ese y los siguientes. */
+  onQuitarSerie?: (x: ScheduleException) => void
 }) {
   const delDia = bloqueos.filter((x) => x.exception_date === date)
   const proximos = bloqueos.filter((x) => x.exception_date > date)
@@ -63,6 +66,15 @@ export default function BloqueosResumen({
             className="text-xs px-2.5 py-1 rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/10"
           >
             Quitar
+          </button>
+        )}
+        {onQuitarSerie && x.serie_id && (
+          <button
+            type="button"
+            onClick={() => onQuitarSerie(x)}
+            className="text-xs px-2.5 py-1 rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/10"
+          >
+            Quitar repetición
           </button>
         )}
       </span>

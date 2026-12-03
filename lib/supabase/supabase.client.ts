@@ -121,6 +121,18 @@ async function fetchCurrentProfile(): Promise<Profile | null> {
   return data
 }
 
+/**
+ * Para un admin que además tiene cuenta de barbero en su misma sucursal (migración 114): ese perfil
+ * de barbero. null para cualquier otro usuario, o si la migración todavía no está aplicada.
+ */
+export async function getLinkedBarberProfile(): Promise<Profile | null> {
+  const { data: id, error } = await supabase.rpc('linked_barber_id')
+  if (error || !id) return null
+  const { data, error: pErr } = await supabase.from('profiles').select('*').eq('id', id as string).maybeSingle()
+  if (pErr) throw new Error(`[getLinkedBarberProfile] ${pErr.message}`)
+  return data
+}
+
 // Cache en memoria del perfil (10 min).
 // Cada pantalla admin lo pedía de nuevo al montar — el page.tsx del server ya lo
 // había resuelto para el guard y el componente cliente lo volvía a pedir. Además

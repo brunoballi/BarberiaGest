@@ -18,7 +18,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { supabase, getCurrentProfile } from '@/lib/supabase/supabase.client'
+import { supabase, getCurrentProfile, getLinkedBarberProfile } from '@/lib/supabase/supabase.client'
 import { canUseTurnero, isDeveloper } from '@/lib/turnero-access'
 import {
   ADMIN_NAV_HOME,
@@ -40,14 +40,17 @@ function useNavUser(): NavUser {
   useEffect(() => {
     let activo = true
     getCurrentProfile()
-      .then((p) => {
+      .then(async (p) => {
         if (!activo || !p) return
-        setUser({
+        const base = {
           name: p.full_name ?? '',
           isBarber: p.is_barber ?? false,
           showTurnero: canUseTurnero(p.id),
           showDev: isDeveloper(p.id),
-        })
+        }
+        setUser(base)
+        // Admin sin la marca pero con cuenta de barbero en su misma sucursal: también tiene vista de barbero.
+        if (!base.isBarber && (await getLinkedBarberProfile()) && activo) setUser({ ...base, isBarber: true })
       })
       .catch(() => { /* sin perfil el menú igual funciona, solo sin saludo ni turnero */ })
     return () => { activo = false }

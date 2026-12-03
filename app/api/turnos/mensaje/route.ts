@@ -62,7 +62,11 @@ export async function POST(request: NextRequest) {
     .select('role, is_barber, is_active')
     .eq('id', user.id)
     .maybeSingle()
-  if (!perfil || !perfil.is_active || !(perfil.role === 'barber' || perfil.is_barber)) {
+  // Un admin en su vista de barbero (migración 114) avisa sobre los turnos de ese barbero. Se pide
+  // con su sesión: la base decide quién es el vinculado.
+  const { data: vinculado } = await supabase.rpc('linked_barber_id')
+  const barberoId = (vinculado as string | null) ?? user.id
+  if (!perfil || !perfil.is_active || !(perfil.role === 'barber' || perfil.is_barber || vinculado)) {
     return NextResponse.json({ error: 'Solo los barberos pueden avisar a sus clientes' }, { status: 403 })
   }
 
@@ -72,7 +76,7 @@ export async function POST(request: NextRequest) {
     .eq('id', body.appointmentId)
     .maybeSingle<TurnoParaAviso>()
   // Un turno de otro barbero responde igual que uno inexistente.
-  if (!turno || turno.barber_id !== user.id || !turno.client) {
+  if (!turno || turno.barber_id !== barberoId || !turno.client) {
     return NextResponse.json({ sent: false, reason: 'no_encontrado' }, { status: 404 })
   }
 

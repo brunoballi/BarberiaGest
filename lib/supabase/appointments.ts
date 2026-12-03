@@ -38,6 +38,20 @@ export interface ScheduleException {
    * barbero; si no, lo cargó un admin (las dos RPC de creación lo setean
    * así -- ver 055_barber_schedules.sql y 060_agenda_barbero.sql). */
   created_by: string | null
+  /** Une los bloqueos cargados como repetición (migración 113); nulo = bloqueo suelto. */
+  serie_id?: string | null
+}
+
+/** Horario extra: una fecha en la que un barbero toma turnos fuera de lo habitual (migración 113). */
+export interface ScheduleExtra {
+  id: string
+  branch_id: string
+  barber_id: string
+  extra_date: string
+  start_time: string
+  end_time: string
+  slot_minutes: number
+  reason: string | null
 }
 
 export interface AgendaAppointment {
@@ -172,7 +186,7 @@ export async function getScheduleExceptions(
 ): Promise<ScheduleException[]> {
   const { data, error } = await supabase
     .from('schedule_exceptions')
-    .select('id, branch_id, barber_id, exception_date, closed_all_day, start_time, end_time, reason, created_by')
+    .select('*')
     .eq('branch_id', branchId)
     .gte('exception_date', fromDate)
     .order('exception_date')
@@ -227,6 +241,93 @@ export async function updateScheduleException(params: {
     p_end_time: params.endTime ?? null,
     p_reason: params.reason ?? null,
   })
+  if (error) throw new Error(error.message)
+}
+
+/** Bloqueos repetidos: cuántos se crearon y en qué fechas ya había turnos reservados adentro. */
+export interface SeriesResult {
+  creados: number
+  turnos: { fecha: string; cantidad: number }[]
+}
+
+/**
+ * Bloquea de `from` a `until`, todos los días (everyDays 1) o el mismo día de cada semana (7).
+ * El admin elige barbero o toda la sucursal (barberId nulo); el barbero solo puede usar su propio id.
+ */
+export async function createScheduleExceptionSeries(params: {
+  branchId: string
+  from: string
+  until?: string | null
+  everyDays?: 1 | 7
+  barberId?: string | null
+  closedAllDay: boolean
+  startTime?: string | null
+  endTime?: string | null
+  reason?: string | null
+}): Promise<SeriesResult> {
+  const { data, error } = await supabase.rpc('create_schedule_exception_series', {
+    p_branch_id: params.branchId,
+    p_from: params.from,
+    p_until: params.until ?? null,
+    p_every_days: params.everyDays ?? 1,
+    p_barber_id: params.barberId ?? null,
+    p_closed_all_day: params.closedAllDay,
+    p_start_time: params.startTime ?? null,
+    p_end_time: params.endTime ?? null,
+    p_reason: params.reason ?? null,
+  })
+  if (error) throw new Error(error.message)
+  return data as SeriesResult
+}
+
+/** Quita los bloqueos de una repetición desde `from` (inclusive). Devuelve cuántos quitó. */
+export async function deleteScheduleExceptionSeries(serieId: string, from: string): Promise<number> {
+  const { data, error } = await supabase.rpc('delete_schedule_exception_series', { p_serie_id: serieId, p_from: from })
+  if (error) throw new Error(error.message)
+  return data as number
+}
+
+// ============================================================
+// Horarios extra
+// ============================================================
+
+export async function getScheduleExtras(branchId: string, fromDate: string): Promise<ScheduleExtra[]> {
+  const { data, error } = await supabase
+    .from('schedule_extras')
+    .select('id, branch_id, barber_id, extra_date, start_time, end_time, slot_minutes, reason')
+    .eq('branch_id', branchId)
+    .gte('extra_date', fromDate)
+    .order('extra_date')
+    .order('start_time')
+  if (error) throw new Error(`[getScheduleExtras] ${error.message}`)
+  return data as ScheduleExtra[]
+}
+
+/** barberId nulo = todos los barberos de la sucursal que toman turnos. Devuelve a cuántos se cargó. */
+export async function createScheduleExtra(params: {
+  branchId: string
+  date: string
+  startTime: string
+  endTime: string
+  barberId?: string | null
+  slotMinutes: number
+  reason?: string | null
+}): Promise<number> {
+  const { data, error } = await supabase.rpc('create_schedule_extra', {
+    p_branch_id: params.branchId,
+    p_date: params.date,
+    p_start_time: params.startTime,
+    p_end_time: params.endTime,
+    p_barber_id: params.barberId ?? null,
+    p_slot_minutes: params.slotMinutes,
+    p_reason: params.reason ?? null,
+  })
+  if (error) throw new Error(error.message)
+  return data as number
+}
+
+export async function deleteScheduleExtra(id: string): Promise<void> {
+  const { error } = await supabase.rpc('delete_schedule_extra', { p_id: id })
   if (error) throw new Error(error.message)
 }
 

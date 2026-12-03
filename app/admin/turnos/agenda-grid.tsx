@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import type { Profile } from '@/lib/supabase/database.types'
-import type { AppointmentStatus, BarberSchedule, ScheduleException } from '@/lib/supabase/appointments'
+import type { AppointmentStatus, BarberSchedule, ScheduleException, ScheduleExtra } from '@/lib/supabase/appointments'
 import type { DayHours } from '@/lib/supabase/booking'
 import './agenda-grid.css'
 
@@ -59,6 +59,20 @@ function hhmm(t: string): number {
   return h * 60 + (m || 0)
 }
 
+interface Tramo { desde: number; hasta: number; etiqueta: string; titulo: string }
+
+/** Saca de los tramos "cerrados" lo que un horario extra habilita (puede partir un tramo en dos). */
+function sinLosExtras(tramos: Tramo[], extras: ScheduleExtra[]): Tramo[] {
+  return extras.reduce((lista, x) => {
+    const a = hhmm(x.start_time)
+    const b = hhmm(x.end_time)
+    return lista.flatMap((t) => {
+      if (b <= t.desde || a >= t.hasta) return [t]
+      return [{ ...t, hasta: a }, { ...t, desde: b }].filter((p) => p.hasta > p.desde)
+    })
+  }, tramos)
+}
+
 function initials(name: string): string {
   return name.split(/\s+/).filter(Boolean).map((p) => p[0]).join('').slice(0, 2).toUpperCase()
 }
@@ -99,6 +113,7 @@ export default function AgendaGrid<T extends GridAppointment>({
   appointments,
   date,
   bloqueos = [],
+  extras = [],
   businessHours,
   horarios,
   onSelect,
@@ -108,6 +123,8 @@ export default function AgendaGrid<T extends GridAppointment>({
   date: string
   /** Bloqueos (franco, médico, comida, feriado) de este día. barber_id nulo = toda la sucursal. */
   bloqueos?: ScheduleException[]
+  /** Horarios extra de este día: habilitan turnos fuera del horario de la sucursal y del semanal. */
+  extras?: ScheduleExtra[]
   /** Horario de atención de la sucursal (los 7 días): define el rango de horas que se dibuja. */
   businessHours?: DayHours[]
   /** Horario semanal de los barberos (módulo Horarios): lo que queda fuera de las franjas con turno de cada
@@ -130,6 +147,11 @@ export default function AgendaGrid<T extends GridAppointment>({
     startHour = Math.min(startHour, Math.floor(hhmm(b.start_time) / 60))
     endHour = Math.max(endHour, Math.ceil(hhmm(b.end_time) / 60))
   }
+  for (const x of extras) {
+    if (!barbers.some((b) => b.id === x.barber_id)) continue
+    startHour = Math.min(startHour, Math.floor(hhmm(x.start_time) / 60))
+    endHour = Math.max(endHour, Math.ceil(hhmm(x.end_time) / 60))
+  }
   endHour = Math.min(Math.max(endHour, startHour + 1), 24)
   const startMin = startHour * 60
   const totalHeight = (endHour - startHour) * 60 * PX_PER_MIN
@@ -148,7 +170,7 @@ export default function AgendaGrid<T extends GridAppointment>({
   }, [date])
 
   // Tramos cerrados dentro de lo que se dibuja (en minutos desde las 00:00).
-  const cerrados: { desde: number; hasta: number; etiqueta: string; titulo: string }[] = []
+  const cerrados: Tramo[] = []
   const finMin = endHour * 60
   const hm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
   if (atencion.cerradoTodoElDia) {
@@ -166,7 +188,7 @@ export default function AgendaGrid<T extends GridAppointment>({
   // afuera ya está marcado como cerrado): fuera de sus franjas del módulo Horarios ("No atiende") o en
   // una franja de orden de llegada (se atiende sin turno, así que el turnero no la usa).
   const weekday = new Date(date + 'T12:00:00').getDay()
-  function sinTurnos(barberId: string): { desde: number; hasta: number; etiqueta: string; titulo: string }[] {
+  function sinTurnos(barberId: string): Tramo[] {
     if (!horarios || atencion.cerradoTodoElDia) return []
     const suyos = horarios.filter((h) => h.barber_id === barberId)
     if (suyos.length === 0) return []   // sin ninguna franja en toda la semana: sin configurar, no se marca
@@ -188,7 +210,7 @@ export default function AgendaGrid<T extends GridAppointment>({
     if (cursor < hi) huecos.push([cursor, hi])
 
     // 2) Cada hueco se parte entre "orden de llegada" y "no atiende".
-    const out: { desde: number; hasta: number; etiqueta: string; titulo: string }[] = []
+    const out: Tramo[] = []
     const push = (desde: number, hasta: number, llegada: boolean) => {
       if (hasta <= desde) return
       out.push(llegada
@@ -251,14 +273,25 @@ export default function AgendaGrid<T extends GridAppointment>({
         </div>
 
         {/* Una columna por barbero con sus turnos posicionados por minuto */}
-        {barbers.map((b) => (
+        {barbers.map((b) => {
+          const susExtras = extras.filter((x) => x.barber_id === b.id)
+          return (
           <div key={b.id} className="ag-col" style={{ height: totalHeight }}>
+            {susExtras.map((x) => (
+              <div
+                key={x.id}
+                className="ag-extra"
+                style={{ top: (hhmm(x.start_time) - startMin) * PX_PER_MIN, height: (hhmm(x.end_time) - hhmm(x.start_time)) * PX_PER_MIN }}
+              >
+                <span className="ag-extra__label">Horario extra {x.start_time.slice(0, 5)}–{x.end_time.slice(0, 5)}</span>
+              </div>
+            ))}
             {nowMin !== null && nowMin >= startMin && nowMin <= endHour * 60 && (
               <div className="ag-now" style={{ top: (nowMin - startMin) * PX_PER_MIN }} />
             )}
             {/* Lo que queda fuera del horario de la sucursal (antes de abrir / después de cerrar) se marca
                 como un bloqueo más, y la base tampoco deja cargar turnos ahí. */}
-            {cerrados.map((c) => (
+            {sinLosExtras(cerrados, susExtras).map((c) => (
               <div
                 key={c.desde}
                 className="ag-bloqueo"
@@ -268,7 +301,7 @@ export default function AgendaGrid<T extends GridAppointment>({
                 <span className="ag-bloqueo__label">🔒 {c.etiqueta}</span>
               </div>
             ))}
-            {sinTurnos(b.id).map((x) => (
+            {sinLosExtras(sinTurnos(b.id), susExtras).map((x) => (
               <div
                 key={`st-${x.desde}`}
                 className="ag-bloqueo"
@@ -319,7 +352,8 @@ export default function AgendaGrid<T extends GridAppointment>({
               )
             })}
           </div>
-        ))}
+          )
+        })}
       </div>
     </div>
   )
