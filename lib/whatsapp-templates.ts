@@ -1,5 +1,6 @@
 // ============================================================
-// Definición de las plantillas de WhatsApp del turnero (versión v4).
+// Definición de las plantillas de WhatsApp del turnero (confirmación, recordatorio
+// y cancelación en v5: suman el barbero; los avisos del barbero siguen en v1).
 //
 // Una sola fuente de verdad: /api/whatsapp/plantillas las manda a Meta con un
 // clic en cada instancia nueva, en vez de cargarlas a mano en WhatsApp Manager
@@ -52,7 +53,7 @@ export function plantillasTurnero(origin: string): TemplateDef[] {
 
   return [
     {
-      name: 'confirmacion_turno_v4',
+      name: 'confirmacion_turno_v5',
       language: 'es_AR',
       category: 'UTILITY',
       components: [
@@ -63,16 +64,17 @@ export function plantillasTurnero(origin: string): TemplateDef[] {
             '📍 *Dónde:* {{2}}\n' +
             '🗓️ *Cuándo:* {{3}} a las {{4}} hs\n' +
             '✂️ *Servicio:* {{5}}\n' +
-            '🔖 *Código de reserva:* {{6}}\n\n' +
+            '💈 *Barbero:* {{6}}\n' +
+            '🔖 *Código de reserva:* {{7}}\n\n' +
             'Si no podés venir, cancelalo desde el botón de abajo.' +
-            leyenda(7),
-          example: { body_text: [['Juan', 'Barbería Central', 'viernes, 2 de octubre', '18:40', 'Corte clásico', '9CD153CA', EJEMPLO_CONSULTA]] },
+            leyenda(8),
+          example: { body_text: [['Juan', 'Barbería Central', 'viernes, 2 de octubre', '18:40', 'Corte clásico', 'Martín Gómez', '9CD153CA', EJEMPLO_CONSULTA]] },
         },
         boton('Gestionar mi turno', `${origin}/reservar/gestionar?ref={{1}}`, true),
       ],
     },
     {
-      name: 'recordatorio_turno_v4',
+      name: 'recordatorio_turno_v5',
       language: 'es_AR',
       category: 'UTILITY',
       components: [
@@ -82,16 +84,17 @@ export function plantillasTurnero(origin: string): TemplateDef[] {
             'Hola {{1}}, te recordamos que hoy tenés turno ⏰\n\n' +
             '📍 *Dónde:* {{2}}\n' +
             '🕒 *Hora:* {{3}} hs\n' +
-            '✂️ *Servicio:* {{4}}\n\n' +
+            '✂️ *Servicio:* {{4}}\n' +
+            '💈 *Barbero:* {{5}}\n\n' +
             'Si no podés venir, cancelalo desde el botón de abajo así otra persona puede usar el horario.' +
-            leyenda(5),
-          example: { body_text: [['Juan', 'Barbería Central', '18:40', 'Corte clásico', EJEMPLO_CONSULTA]] },
+            leyenda(6),
+          example: { body_text: [['Juan', 'Barbería Central', '18:40', 'Corte clásico', 'Martín Gómez', EJEMPLO_CONSULTA]] },
         },
         boton('Gestionar mi turno', `${origin}/reservar/gestionar?ref={{1}}`, true),
       ],
     },
     {
-      name: 'cancelacion_turno_v4',
+      name: 'cancelacion_turno_v5',
       language: 'es_AR',
       category: 'UTILITY',
       components: [
@@ -99,9 +102,10 @@ export function plantillasTurnero(origin: string): TemplateDef[] {
           type: 'BODY',
           text:
             'Hola {{1}}, tu turno en {{2}} del {{3}} a las {{4}} hs quedó cancelado ❌\n\n' +
+            '💈 *Barbero:* {{5}}\n\n' +
             'Cuando quieras, podés reservar uno nuevo desde el botón de abajo.' +
-            leyenda(5),
-          example: { body_text: [['Juan', 'Barbería Central', 'viernes, 2 de octubre', '18:40', EJEMPLO_CONSULTA]] },
+            leyenda(6),
+          example: { body_text: [['Juan', 'Barbería Central', 'viernes, 2 de octubre', '18:40', 'Martín Gómez', EJEMPLO_CONSULTA]] },
         },
         boton('Reservar de nuevo', `${origin}/reservar`, false),
       ],
