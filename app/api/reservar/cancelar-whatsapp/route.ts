@@ -18,7 +18,7 @@ import { sendTemplateMessage, isWhatsAppConfigured, toWhatsAppRecipient, WhatsAp
 import { findAppointmentForNotice, claimNotice } from '@/lib/supabase/booking-notices'
 import { resolveSenderPhoneNumberId } from '@/lib/whatsapp-sender'
 import { registerWhatsAppMessage } from '@/lib/whatsapp-log'
-import { fechaLarga, hora, numeroConsulta, primerNombre } from '@/lib/whatsapp-format'
+import { fechaLarga, hora, nombreBarbero, numeroConsulta, primerNombre } from '@/lib/whatsapp-format'
 import { turneroApiGate } from '@/lib/turnero-guard'
 
 export async function POST(request: NextRequest) {
@@ -64,13 +64,13 @@ export async function POST(request: NextRequest) {
 
   try {
     // El ORDEN de bodyParams tiene que coincidir exactamente con los
-    // {{1}}, {{2}}... de la plantilla "cancelacion_turno_v4" aprobada en
+    // {{1}}, {{2}}... de la plantilla "cancelacion_turno_v5" aprobada en
     // Meta -- ver docs/whatsapp_templates.md para el texto exacto.
     const { messageId } = await sendTemplateMessage({
       phoneNumberId,
       to: destinatario,
-      templateName: 'cancelacion_turno_v4',
-      bodyParams: [primerNombre(appt.clientName), appt.branchName, fechaLarga(appt.startsAt), hora(appt.startsAt), numeroConsulta(appt.branchWhatsapp)],
+      templateName: 'cancelacion_turno_v5',
+      bodyParams: [primerNombre(appt.clientName), appt.branchName, fechaLarga(appt.startsAt), hora(appt.startsAt), nombreBarbero(appt.barberName), numeroConsulta(appt.branchWhatsapp)],
     })
     await registerWhatsAppMessage({ wamid: messageId, branchId: appt.branchId, appointmentId: appt.id, kind: 'cancelacion', recipient: destinatario })
     return NextResponse.json({ sent: true })

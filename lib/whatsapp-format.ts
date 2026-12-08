@@ -40,6 +40,15 @@ export function numeroConsulta(whatsappPhone: string | null | undefined): string
   return `${digits.slice(0, area)} ${resto.slice(0, corte)}-${resto.slice(corte)}`
 }
 
+/**
+ * Nombre del barbero para la línea "💈 Barbero:" de los avisos. Meta rechaza variables vacías
+ * y con saltos de línea, así que se limpia y, si no hay nombre, sale un texto de respaldo.
+ */
+export function nombreBarbero(nombre: string | null | undefined): string {
+  const limpio = (nombre ?? '').replace(/\s+/g, ' ').trim()
+  return limpio || 'el equipo de la barbería'
+}
+
 /** "Bruno Mar Ballinari" -> "Bruno". Saludar con el nombre completo suena a formulario. */
 export function primerNombre(nombreCompleto: string): string {
   const primero = nombreCompleto.trim().split(/\s+/)[0] ?? ''

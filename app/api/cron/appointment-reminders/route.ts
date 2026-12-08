@@ -20,7 +20,7 @@ import { createClient } from '@supabase/supabase-js'
 import { sendTemplateMessage, isWhatsAppConfigured, toWhatsAppRecipient, WhatsAppError } from '@/lib/whatsapp'
 import { resolveSenderPhoneNumberId } from '@/lib/whatsapp-sender'
 import { registerWhatsAppMessage } from '@/lib/whatsapp-log'
-import { hora, numeroConsulta, primerNombre } from '@/lib/whatsapp-format'
+import { hora, nombreBarbero, numeroConsulta, primerNombre } from '@/lib/whatsapp-format'
 
 function adminClient() {
   return createClient(
@@ -68,18 +68,33 @@ export async function GET(request: NextRequest) {
   // descartar en cada corrida hasta que pase su hora.
   const candidatos = (data ?? []) as DueAppointment[]
   let due = candidatos
+  // Barbero de cada turno (la función de la base no lo devuelve): se trae junto con el origen.
+  const barberoDelTurno = new Map<string, string>()
+  const nombresBarbero = new Map<string, string>()
   if (candidatos.length > 0) {
     const { data: origen, error: origenError } = await db
       .from('appointments')
-      .select('id')
+      .select('id, barber_id')
       .in('id', candidatos.map((c) => c.appointment_id))
       .eq('source', 'publico')
     if (origenError) {
       console.error('[appointment-reminders] error consultando el origen de los turnos', origenError)
       return NextResponse.json({ ok: false, error: origenError.message }, { status: 500 })
     }
-    const publicos = new Set((origen ?? []).map((o: { id: string }) => o.id))
+    const filas = (origen ?? []) as { id: string; barber_id: string }[]
+    const publicos = new Set(filas.map((o) => o.id))
+    for (const o of filas) barberoDelTurno.set(o.id, o.barber_id)
     due = candidatos.filter((c) => publicos.has(c.appointment_id))
+
+    if (due.length > 0) {
+      const { data: perfiles } = await db
+        .from('profiles')
+        .select('id, full_name')
+        .in('id', [...new Set(filas.map((o) => o.barber_id))])
+      for (const p of (perfiles ?? []) as { id: string; full_name: string | null }[]) {
+        if (p.full_name) nombresBarbero.set(p.id, p.full_name)
+      }
+    }
   }
   let sent = 0
   const omitidos = candidatos.length - due.length
@@ -119,15 +134,15 @@ export async function GET(request: NextRequest) {
 
     try {
       // El ORDEN tiene que coincidir con los {{1}}, {{2}}... de la
-      // plantilla "recordatorio_turno_v4" aprobada en Meta -- ver
+      // plantilla "recordatorio_turno_v5" aprobada en Meta -- ver
       // docs/whatsapp_templates.md. El botón "Gestionar mi turno" usa su
       // propia numeración ({{1}} del componente button, no del body) --
       // mismo valor que ya arma confirmar-whatsapp/route.ts.
       const { messageId } = await sendTemplateMessage({
         phoneNumberId,
         to: destinatario,
-        templateName: 'recordatorio_turno_v4',
-        bodyParams: [primerNombre(appt.client_name), appt.branch_name, hora(appt.starts_at), appt.services ?? '', numeroConsulta(consultas.get(appt.branch_id))],
+        templateName: 'recordatorio_turno_v5',
+        bodyParams: [primerNombre(appt.client_name), appt.branch_name, hora(appt.starts_at), appt.services ?? '', nombreBarbero(nombresBarbero.get(barberoDelTurno.get(appt.appointment_id) ?? '')), numeroConsulta(consultas.get(appt.branch_id))],
         buttonUrlParam: `${appt.reference}&sucursal=${appt.branch_id}`,
       })
       await registerWhatsAppMessage({ wamid: messageId, branchId: appt.branch_id, appointmentId: appt.appointment_id, kind: 'recordatorio', recipient: destinatario })
