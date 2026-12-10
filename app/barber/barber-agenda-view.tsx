@@ -35,6 +35,7 @@ import ExtrasResumen from '@/app/admin/turnos/extras-resumen'
 import { avisoDeTurnos } from '@/app/admin/bloqueos/excepcion-modal'
 import { getPublicBranch, type DayHours } from '@/lib/supabase/booking'
 import { AVISOS_BARBERO, motivoNoAvisable, type TipoAvisoBarbero } from '@/lib/aviso-barbero'
+import TimeSelect from '@/app/components/time-select'
 
 // ─── Utilidades (mismo criterio que admin/turnos/turnos-view.tsx) ─────────
 function todayISO(): string {
@@ -691,7 +692,7 @@ function EditAppointmentModal({
             </div>
             <div>
               <p className="section-label mb-1">Hora</p>
-              <input type="time" value={time} onChange={(e) => setTime(e.target.value)}
+              <TimeSelect value={time} onChange={(v) => setTime(v)}
                 className="w-full bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
             </div>
           </div>
@@ -850,7 +851,7 @@ function NewAppointmentModal({
             </div>
             <div>
               <p className="section-label mb-1">Hora</p>
-              <input type="time" value={time} onChange={(e) => setTime(e.target.value)}
+              <TimeSelect value={time} onChange={(v) => setTime(v)}
                 className="w-full bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
             </div>
           </div>
@@ -1080,12 +1081,12 @@ function BlockScheduleModal({
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <p className="section-label mb-1">Desde</p>
-                    <input type="time" value={startTime} onChange={(e) => { setStartTime(e.target.value); resetConflicts() }}
+                    <TimeSelect value={startTime} onChange={(v) => { setStartTime(v); resetConflicts() }}
                       className="w-full bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
                   </div>
                   <div>
                     <p className="section-label mb-1">Hasta</p>
-                    <input type="time" value={endTime} onChange={(e) => { setEndTime(e.target.value); resetConflicts() }}
+                    <TimeSelect value={endTime} onChange={(v) => { setEndTime(v); resetConflicts() }}
                       className="w-full bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
                   </div>
                 </div>

@@ -43,6 +43,7 @@ import BloqueosResumen from './bloqueos-resumen'
 import ExcepcionModal from '@/app/admin/bloqueos/excepcion-modal'
 import ExtrasResumen from './extras-resumen'
 import '../admin-dashboard.css'
+import TimeSelect from '@/app/components/time-select'
 
 function todayISO(): string {
   const d = new Date()
@@ -836,7 +837,7 @@ function NewAppointmentModal({
             </div>
             <div>
               <label className="block text-[0.65rem] font-semibold uppercase tracking-widest text-[var(--text-muted)] mb-1">Hora</label>
-              <input type="time" value={time} onChange={(e) => setTime(e.target.value)}
+              <TimeSelect value={time} onChange={(v) => setTime(v)}
                 className="w-full bg-[var(--bg3)] border border-[var(--border-mid)] text-[var(--text)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
             </div>
           </div>
@@ -952,7 +953,7 @@ function MoveAppointmentModal({
             </div>
             <div>
               <label className="block text-[0.65rem] font-semibold uppercase tracking-widest text-[var(--text-muted)] mb-1">Hora</label>
-              <input type="time" value={time} onChange={(e) => setTime(e.target.value)}
+              <TimeSelect value={time} onChange={(v) => setTime(v)}
                 className="w-full bg-[var(--bg3)] border border-[var(--border-mid)] text-[var(--text)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
             </div>
           </div>

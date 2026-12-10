@@ -8,6 +8,7 @@ import {
 } from '@/lib/supabase/appointments'
 import type { Profile } from '@/lib/supabase/database.types'
 import { alertDialog, errorDialog } from '@/lib/confirm-dialog'
+import TimeSelect from '@/app/components/time-select'
 
 /** Texto para avisar que quedaron turnos reservados dentro de lo bloqueado (no se cancelan solos). */
 export function avisoDeTurnos(r: SeriesResult): string | null {
@@ -174,11 +175,11 @@ export default function ExcepcionModal({
           <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
             <div>
               <label className={labelCls} htmlFor="exc-desde">Desde</label>
-              <input id="exc-desde" type="time" required value={desde} onChange={(e) => setDesde(e.target.value)} className={inputCls} />
+              <TimeSelect id="exc-desde" value={desde} onChange={(v) => setDesde(v)} className={inputCls} />
             </div>
             <div>
               <label className={labelCls} htmlFor="exc-fin">Hasta</label>
-              <input id="exc-fin" type="time" required value={fin} onChange={(e) => setFin(e.target.value)} className={inputCls} />
+              <TimeSelect id="exc-fin" value={fin} onChange={(v) => setFin(v)} className={inputCls} />
             </div>
           </div>
         )}

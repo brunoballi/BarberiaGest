@@ -20,6 +20,7 @@ import {
   WEEKDAY_SHORT,
 } from '@/lib/supabase/appointments'
 import { alertDialog, confirmDialog, errorDialog } from '@/lib/confirm-dialog'
+import TimeSelect from '@/app/components/time-select'
 
 function todayISO(): string {
   const d = new Date()
@@ -785,12 +786,12 @@ function ExceptionsPanel({
             <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
               <div>
                 <label className="block text-[0.65rem] font-semibold uppercase tracking-widest text-[var(--text-muted)] mb-1">No atiende desde</label>
-                <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)}
+                <TimeSelect value={startTime} onChange={(v) => setStartTime(v)}
                   className="w-full min-w-0 max-w-[8.5rem] tabular-nums bg-[var(--bg3)] border border-[var(--border-mid)] text-[var(--text)] rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-amber-500" />
               </div>
               <div>
                 <label className="block text-[0.65rem] font-semibold uppercase tracking-widest text-[var(--text-muted)] mb-1">Hasta</label>
-                <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)}
+                <TimeSelect value={endTime} onChange={(v) => setEndTime(v)}
                   className="w-full min-w-0 max-w-[8.5rem] tabular-nums bg-[var(--bg3)] border border-[var(--border-mid)] text-[var(--text)] rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-amber-500" />
               </div>
             </div>

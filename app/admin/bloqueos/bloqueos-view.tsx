@@ -18,6 +18,7 @@ import type { Profile } from '@/lib/supabase/database.types'
 import { confirmDialog, errorDialog } from '@/lib/confirm-dialog'
 import ExtrasResumen from '@/app/admin/turnos/extras-resumen'
 import ExcepcionModal from './excepcion-modal'
+import TimeSelect from '@/app/components/time-select'
 
 function todayISO(): string {
   const d = new Date()
@@ -114,11 +115,11 @@ function EditarBloqueoModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-widest text-[var(--text-muted)] mb-1">Desde</p>
-              <input type="time" required value={desde} onChange={(e) => setDesde(e.target.value)} className={inputCls} />
+              <TimeSelect value={desde} onChange={(v) => setDesde(v)} className={inputCls} />
             </div>
             <div>
               <p className="text-xs font-semibold uppercase tracking-widest text-[var(--text-muted)] mb-1">Hasta</p>
-              <input type="time" required value={hasta} onChange={(e) => setHasta(e.target.value)} className={inputCls} />
+              <TimeSelect value={hasta} onChange={(v) => setHasta(v)} className={inputCls} />
             </div>
           </div>
         )}
