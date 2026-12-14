@@ -1,7 +1,7 @@
 -- ============================================================
 -- 115 — Que el filtro por sucursal valga en la BASE y no solo en la pantalla
 --
--- PREPARADA, NO APLICADA. Revisar y probar con un admin de una sola sucursal
+-- PREPARADA, NO APLICADA. (Está en docs/migraciones-pendientes a propósito: al aprobarla se mueve a supabase/migrations/.) Revisar y probar con un admin de una sola sucursal
 -- (ej. Bárbara, solo Jujuy) y con uno de varias (ej. Jesús) antes de aplicar.
 --
 -- Hallazgo (revisión 2026-12-14): además de las políticas por sucursal
