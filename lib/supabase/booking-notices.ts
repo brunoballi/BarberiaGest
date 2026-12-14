@@ -100,6 +100,24 @@ export async function claimNotice(appointmentId: string, column: NoticeColumn): 
   return (data ?? []).length > 0
 }
 
+/**
+ * Devuelve el aviso a "sin enviar" (deja la columna en null) para que se pueda
+ * volver a intentar. Se usa SOLO cuando Meta rechazó el pedido en el momento
+ * (WhatsAppError): ahí está seguro que el mensaje no salió, así que no hay riesgo
+ * de mandarlo dos veces. Si el fallo fue de red o de timeout no se llama, porque
+ * ahí no se sabe si Meta lo recibió.
+ * Los rechazos que Meta informa después por el webhook (ej. 131042 por saldo)
+ * llegan con el mensaje ya "aceptado" y no pasan por acá.
+ */
+export async function releaseNotice(appointmentId: string, column: NoticeColumn): Promise<void> {
+  try {
+    const db = serviceRoleClient()
+    await db.from('appointments').update({ [column]: null }).eq('id', appointmentId)
+  } catch (e) {
+    console.error('[releaseNotice]', e)
+  }
+}
+
 /** Escapa texto para meterlo en el HTML de un mail. */
 export function escapeHtml(s: string): string {
   return s

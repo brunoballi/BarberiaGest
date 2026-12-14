@@ -15,7 +15,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { sendTemplateMessage, isWhatsAppConfigured, toWhatsAppRecipient, WhatsAppError } from '@/lib/whatsapp'
-import { findAppointmentForNotice, claimNotice } from '@/lib/supabase/booking-notices'
+import { findAppointmentForNotice, claimNotice, releaseNotice } from '@/lib/supabase/booking-notices'
 import { resolveSenderPhoneNumberId } from '@/lib/whatsapp-sender'
 import { registerWhatsAppMessage, registerWhatsAppFailure } from '@/lib/whatsapp-log'
 import { fechaLarga, hora, nombreBarbero, numeroConsulta, primerNombre } from '@/lib/whatsapp-format'
@@ -78,6 +78,8 @@ export async function POST(request: NextRequest) {
     console.error('[cancelar-whatsapp]', e instanceof WhatsAppError ? e.message : e)
     // Si Meta rechazó el pedido en el momento, se anota para el aviso del panel de inicio.
     await registerWhatsAppFailure({ branchId: appt.branchId, appointmentId: appt.id, kind: 'cancelacion', recipient: destinatario, error: e })
+    // Meta rechazó el pedido en el momento: el mensaje no salió, se libera el aviso para poder reintentarlo.
+    if (e instanceof WhatsAppError) await releaseNotice(appt.id, 'cancellation_whatsapp_sent_at')
     return NextResponse.json({ sent: false, reason: 'send_error' })
   }
 }

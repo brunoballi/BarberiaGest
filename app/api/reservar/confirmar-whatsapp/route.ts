@@ -24,7 +24,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { isWhatsAppConfigured, toWhatsAppRecipient, WhatsAppError } from '@/lib/whatsapp'
-import { findAppointmentForNotice, claimNotice } from '@/lib/supabase/booking-notices'
+import { findAppointmentForNotice, claimNotice, releaseNotice } from '@/lib/supabase/booking-notices'
 import { resolveSenderPhoneNumberId } from '@/lib/whatsapp-sender'
 import { enviarConfirmacionTurno } from '@/lib/whatsapp-confirmacion'
 import { turneroApiGate } from '@/lib/turnero-guard'
@@ -79,6 +79,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ sent: true })
   } catch (e) {
     console.error('[confirmar-whatsapp]', e instanceof WhatsAppError ? e.message : e)
+    // Meta rechazó el pedido en el momento: el mensaje no salió, se libera el aviso para poder reintentarlo.
+    if (e instanceof WhatsAppError) await releaseNotice(appt.id, 'confirmation_whatsapp_sent_at')
     return NextResponse.json({ sent: false, reason: 'send_error' })
   }
 }
