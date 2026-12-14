@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { TextInput } from '@/app/components/text-input'
-import { PhoneInput } from '@/app/components/phone-input'
 import type { ServiceCatalog } from '@/lib/supabase/database.types'
 import {
   getBarberAgenda,
@@ -489,7 +488,8 @@ function AppointmentCard({
   onCancel: (a: BarberAgendaAppointment) => void
 }) {
   const activo = appt.status === 'reservado' || appt.status === 'llego'
-  const puedeAvisar = motivoNoAvisable(appt) === null
+  // Los turnos que carga el barbero no tienen teléfono: no hay a quién avisarle.
+  const puedeAvisar = appt.source !== 'barbero' && motivoNoAvisable(appt) === null
   const [avisoAbierto, setAvisoAbierto] = useState(false)
   const [avisando, setAvisando] = useState(false)
   const [avisoResultado, setAvisoResultado] = useState<string | null>(null)
@@ -724,12 +724,9 @@ function NewAppointmentModal({
   onCreated: () => void
 }) {
   const [clientName, setClientName] = useState('')
-  const [clientPhone, setClientPhone] = useState('')
-  const [clientEmail, setClientEmail] = useState('')
   const [selectedServices, setSelectedServices] = useState<string[]>([])
   const [date, setDate] = useState(defaultDate)
   const [time, setTime] = useState('10:00')
-  const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [reference, setReference] = useState<string | null>(null)
@@ -744,9 +741,9 @@ function NewAppointmentModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!clientName.trim() || !clientPhone.trim()) {
-      setErr('Nombre y teléfono son obligatorios')
-      void errorDialog('Nombre y teléfono son obligatorios')
+    if (!clientName.trim()) {
+      setErr('El nombre del cliente es obligatorio')
+      void errorDialog('El nombre del cliente es obligatorio')
       return
     }
     if (selectedServices.length === 0) {
@@ -764,11 +761,8 @@ function NewAppointmentModal({
     try {
       const result = await createAppointmentBarber({
         clientName: clientName.trim(),
-        clientPhone: clientPhone.trim(),
-        clientEmail: clientEmail.trim() || null,
         startsAt,
         serviceIds: selectedServices,
-        notes: notes.trim() || null,
       })
       setReference(result.reference)
     } catch (e) {
@@ -807,25 +801,9 @@ function NewAppointmentModal({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <p className="section-label mb-1">Cliente *</p>
-              <TextInput placeholder="Nombre y apellido" value={clientName} onChange={setClientName} className="client-name-input" maxLength={60} />
-            </div>
-            <div>
-              <p className="section-label mb-1">Teléfono *</p>
-              <PhoneInput
-                value={clientPhone}
-                onChange={setClientPhone}
-                className="client-name-input"
-                hintClassName="text-zinc-500 text-xs mt-1"
-              />
-            </div>
-          </div>
-
           <div>
-            <p className="section-label mb-1">Email (opcional)</p>
-            <TextInput placeholder="" value={clientEmail} onChange={setClientEmail} className="client-name-input" />
+            <p className="section-label mb-1">Cliente *</p>
+            <TextInput placeholder="Nombre y apellido" value={clientName} onChange={setClientName} className="client-name-input" maxLength={60} />
           </div>
 
           <div>
@@ -854,11 +832,6 @@ function NewAppointmentModal({
               <TimeSelect value={time} onChange={(v) => setTime(v)}
                 className="w-full bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
             </div>
-          </div>
-
-          <div>
-            <p className="section-label mb-1">Notas (opcional)</p>
-            <TextInput placeholder="" value={notes} onChange={setNotes} className="client-name-input" maxLength={120} />
           </div>
 
           {err && <p className="text-red-400 text-sm">{err}</p>}

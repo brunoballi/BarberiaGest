@@ -575,7 +575,7 @@ function AppointmentCard({
           </div>
           <p className="text-[var(--text)] text-sm mt-1">
             <span className="font-medium">{appt.client_name}</span>
-            <span className="text-[var(--text-muted)]"> · {appt.client_phone}</span>
+            <span className="text-[var(--text-muted)]"> · {appt.client_phone ?? 'sin teléfono'}</span>
             <span className="text-[var(--text-muted)]"> · con {appt.barber_name}</span>
           </p>
           <p className="text-[var(--text-muted)] text-xs mt-0.5">

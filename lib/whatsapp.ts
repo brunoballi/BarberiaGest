@@ -79,8 +79,8 @@ function accessToken(): string {
  * fue por otro motivo: la plantilla usada no estaba permitida fuera del
  * número de prueba, nada que ver con el formato del teléfono).
  */
-export function toWhatsAppRecipient(canonicalPhone: string): string | null {
-  const digits = canonicalPhone.replace(/\D/g, '').replace(/^54/, '')
+export function toWhatsAppRecipient(canonicalPhone: string | null | undefined): string | null {
+  const digits = (canonicalPhone ?? '').replace(/\D/g, '').replace(/^54/, '')
   if (digits.length !== 10) return null
   return '549' + digits
 }
