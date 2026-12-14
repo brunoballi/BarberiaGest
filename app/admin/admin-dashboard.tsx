@@ -123,6 +123,22 @@ function txMatchesMethod(t: TxPayParts, method: string): boolean {
   if (method === 'transfer') return txTransferPart(t) > 0
   return false
 }
+// Lado del barbero según el filtro de medio. Solo un pago mixto se parte: lo que
+// el barbero ya cobró sale primero de la transferencia y el resto del efectivo.
+// No se prorratea, porque "ya cobrado" suele ser justamente la transferencia y
+// volver a achicarlo la descontaría dos veces. Excepción alquiler de box: su
+// parte no depende del medio de pago, así que ahí sí va en proporción.
+type TxBarberParts = TxPayParts & Parameters<typeof txBarberSide>[0] & { barber: { compensation_type?: string | null } }
+function txBarberPart(t: TxBarberParts, method: string): number {
+  const total = txBarberSide(t)
+  if (t.payment_method !== 'mixed' || (method !== 'cash' && method !== 'transfer')) return total
+  if (t.barber.compensation_type === 'box_rental') {
+    const part = method === 'cash' ? txCashPart(t) : txTransferPart(t)
+    return t.amount > 0 ? Math.round(total * part / t.amount) : total
+  }
+  const fromTransfer = Math.min(total, txTransferPart(t))
+  return method === 'transfer' ? fromTransfer : total - fromTransfer
+}
 
 // Liquidaciones — desglose del beneficio VIP (comisión %).
 // El barbero se lleva el 100% de esos cortes y ya se los llevó en el momento, así
@@ -1621,14 +1637,13 @@ export default function AdminDashboard() {
           const sumTransfer = filtered.reduce((s, t) => s + txTransferPart(t), 0)
           const sumMixed = mixedTxs.reduce((s, t) => s + t.amount, 0)
           // Con el filtro en Efectivo o Transferencia, cada corte muestra SOLO lo que se
-          // pagó por ese medio (en un pago mixto, su parte), y la parte de barbería y
-          // barbero se reparte en la misma proporción. Sin filtro de medio, el corte entero.
+          // pagó por ese medio (en un pago mixto, su parte). El reparto entre barbería y
+          // barbero lo resuelve txBarberPart. Sin filtro de medio, el corte entero.
           const partOf = (t: (typeof transactions)[number]) =>
             filterMethod === 'cash' ? txCashPart(t)
               : filterMethod === 'transfer' ? txTransferPart(t)
               : t.amount
-          const ratioOf = (t: (typeof transactions)[number]) => (t.amount > 0 ? partOf(t) / t.amount : 1)
-          const barberOf = (t: (typeof transactions)[number]) => Math.round(txBarberSide(t) * ratioOf(t))
+          const barberOf = (t: (typeof transactions)[number]) => txBarberPart(t, filterMethod)
           const shopOf = (t: (typeof transactions)[number]) => partOf(t) - barberOf(t)
           const txTotalPages = Math.max(1, Math.ceil(filtered.length / txPageSize))
           const txCurrent = Math.min(txPage, txTotalPages)
