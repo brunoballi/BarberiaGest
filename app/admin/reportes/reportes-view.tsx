@@ -249,6 +249,8 @@ export default function ReportesView() {
     return <div className="report-error">{error}</div>
   }
 
+  const sinIngresos = reports.every((r) => r.cutCount === 0 && r.totalIncome === 0)
+
   return (
     <div className="report-page">
       {/* ── Header ────────────────────────────────────────────── */}
@@ -331,10 +333,19 @@ export default function ReportesView() {
         </div>
       </section>
 
-      {reports.every((r) => r.cutCount === 0 && r.totalIncome === 0) ? (
-        <div className="report-empty">Sin datos para este período</div>
-      ) : (
-        <>
+      {/* Sin ingresos en el período (p. ej. "Solo pagadas" sin ninguna liquidación pagada): se avisa,
+          pero el "Saldo del mes" y el desglose de gastos NO dependen de las liquidaciones y se siguen
+          mostrando. Antes todo se reemplazaba por "Sin datos" y un admin con una sola sucursal sin
+          liquidaciones pagadas no veía ni el saldo inicial. */}
+      {sinIngresos && (
+        <div className="report-empty">
+          {includeUnsettled
+            ? 'Sin cortes en este período'
+            : 'Todavía no hay liquidaciones pagadas en este período. Elegí «Acumulado del mes» para ver lo que va del mes.'}
+        </div>
+      )}
+      <>
+          {!sinIngresos && (<>
           {/* ── Tarjetas por sucursal ──────────────────────────── */}
           <h2 className="report-section__title">Ganancia Neta por Sucursal</h2>
           <div className="report-cards-grid">
@@ -398,6 +409,7 @@ export default function ReportesView() {
               </div>
             </div>
           </div>
+          </>)}
 
           {/* ── Saldo del mes (saldo inicial + ingresos − gastos = saldo actual) ── */}
           {monthFins.length > 0 && (
@@ -456,7 +468,7 @@ export default function ReportesView() {
           )}
 
           {/* ── Gráfico comparativo ────────────────────────────── */}
-          {barData.length > 0 && (
+          {!sinIngresos && barData.length > 0 && (
             <div className="report-section">
               <h2 className="report-section__title">Comparativa por sucursal</h2>
               <div className={`report-chart-box ${reports.length === 1 ? 'report-chart-box--single' : reports.length <= 3 ? 'report-chart-box--few' : ''}`}>
@@ -529,7 +541,6 @@ export default function ReportesView() {
             </div>
           </div>
         </>
-      )}
     </div>
   )
 }
