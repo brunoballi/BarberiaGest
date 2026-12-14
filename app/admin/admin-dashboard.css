@@ -69,6 +69,69 @@
 }
 .year-banner__dismiss:hover { color: #f59e0b; }
 
+/* ─── Aviso: los WhatsApp no están saliendo ─────────────────── */
+.wa-alert {
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.2), rgba(239, 68, 68, 0.08));
+  border-bottom: 1px solid rgba(239, 68, 68, 0.45);
+  padding: 0.75rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.wa-alert__msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  color: #fca5a5;
+  font-size: 0.875rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.wa-alert__msg strong { color: #fecaca; }
+
+.wa-alert__icon {
+  font-size: 1.1rem;
+  flex-shrink: 0;
+  line-height: 1.3;
+}
+
+.wa-alert__meta {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.8125rem;
+  color: #f87171;
+}
+
+.wa-alert__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.wa-alert__btn {
+  background: #ef4444;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.8125rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: 8px;
+  text-decoration: none;
+  transition: background 0.15s;
+}
+.wa-alert__btn:hover { background: #dc2626; }
+
+.wa-alert__btn--ghost {
+  background: transparent;
+  color: #fecaca;
+  border: 1px solid rgba(239, 68, 68, 0.6);
+}
+.wa-alert__btn--ghost:hover { background: rgba(239, 68, 68, 0.2); }
+
 /* ─── Dropdown de navegación ─────────────────────────────────── */
 
 .admin-dropdown-trigger {

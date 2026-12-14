@@ -67,6 +67,8 @@ import ManualCutModal from './manual-cut-modal'
 import { DebtPaymentModal } from '@/app/components/debt-payment-modal'
 import { FlowyReviewAdminModal } from '@/app/components/flowy-review-admin-modal'
 import AdvancesTab from './advances-tab'
+import WhatsAppAlert from './whatsapp-alert'
+import { canUseTurnero } from '@/lib/turnero-access'
 import { PaginationControls } from '@/app/components/pagination-controls'
 import { CurrencyInput } from '@/app/components/currency-input'
 import { CurrencyInputInline } from '@/app/components/currency-input-inline'
@@ -982,6 +984,9 @@ export default function AdminDashboard() {
         )}
 
       </div>
+
+      {/* ── Aviso: los WhatsApp a clientes no se están enviando (solo si hay un corte) ── */}
+      {canUseTurnero(currentUserId) && <WhatsAppAlert />}
 
       {/* ── Banner: alerta de año próximo no cargado ── */}
       {showYearBanner && (

@@ -8,7 +8,7 @@
 // ============================================================
 
 import { sendTemplateMessage } from '@/lib/whatsapp'
-import { registerWhatsAppMessage } from '@/lib/whatsapp-log'
+import { registerWhatsAppMessage, registerWhatsAppFailure } from '@/lib/whatsapp-log'
 import { fechaLarga, hora, nombreBarbero, numeroConsulta, primerNombre } from '@/lib/whatsapp-format'
 import type { AppointmentNotice } from '@/lib/supabase/booking-notices'
 
@@ -30,12 +30,19 @@ export async function enviarConfirmacionTurno(
   // El ORDEN de bodyParams tiene que coincidir exactamente con los
   // {{1}}, {{2}}... de la plantilla "confirmacion_turno_v5" aprobada en
   // Meta -- ver docs/whatsapp_templates.md para el texto exacto.
-  const { messageId } = await sendTemplateMessage({
-    phoneNumberId,
-    to: destinatario,
-    templateName: 'confirmacion_turno_v5',
-    bodyParams: [primerNombre(appt.clientName), appt.branchName, fechaLarga(appt.startsAt), hora(appt.startsAt), servicios, nombreBarbero(appt.barberName), appt.reference, numeroConsulta(appt.branchWhatsapp)],
-    buttonUrlParam: botonParam,
-  })
+  let messageId: string
+  try {
+    ;({ messageId } = await sendTemplateMessage({
+      phoneNumberId,
+      to: destinatario,
+      templateName: 'confirmacion_turno_v5',
+      bodyParams: [primerNombre(appt.clientName), appt.branchName, fechaLarga(appt.startsAt), hora(appt.startsAt), servicios, nombreBarbero(appt.barberName), appt.reference, numeroConsulta(appt.branchWhatsapp)],
+      buttonUrlParam: botonParam,
+    }))
+  } catch (e) {
+    // Meta rechazó el pedido en el momento: se anota para que el aviso del panel de inicio lo vea.
+    await registerWhatsAppFailure({ branchId: appt.branchId, appointmentId: appt.id, kind: 'confirmacion', recipient: destinatario, error: e })
+    throw e
+  }
   await registerWhatsAppMessage({ wamid: messageId, branchId: appt.branchId, appointmentId: appt.id, kind: 'confirmacion', recipient: destinatario })
 }

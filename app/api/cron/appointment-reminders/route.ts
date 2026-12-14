@@ -19,7 +19,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { sendTemplateMessage, isWhatsAppConfigured, toWhatsAppRecipient, WhatsAppError } from '@/lib/whatsapp'
 import { resolveSenderPhoneNumberId } from '@/lib/whatsapp-sender'
-import { registerWhatsAppMessage } from '@/lib/whatsapp-log'
+import { registerWhatsAppMessage, registerWhatsAppFailure } from '@/lib/whatsapp-log'
 import { hora, nombreBarbero, numeroConsulta, primerNombre } from '@/lib/whatsapp-format'
 
 function adminClient() {
@@ -156,6 +156,8 @@ export async function GET(request: NextRequest) {
       const reason = e instanceof WhatsAppError ? e.message : e instanceof Error ? e.message : 'error desconocido'
       console.error('[appointment-reminders]', appt.reference, reason)
       failed.push({ reference: appt.reference, reason })
+      // Meta rechazó el pedido en el momento: se anota para el aviso del panel de inicio.
+      await registerWhatsAppFailure({ branchId: appt.branch_id, appointmentId: appt.appointment_id, kind: 'recordatorio', recipient: destinatario, error: e })
     }
   }
 
