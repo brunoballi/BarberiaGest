@@ -298,6 +298,7 @@ export default function BloqueosView() {
       </div>
 
       <ExtrasResumen
+        abierto
         extras={extras.filter((x) => quien === TODOS || x.barber_id === quien)}
         quien={(x) => barbers.find((b) => b.id === x.barber_id)?.full_name ?? 'Un barbero'}
         onQuitado={() => void cargar(branchId, desde)}

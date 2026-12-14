@@ -322,14 +322,15 @@ export default function TurnosView() {
       )}
 
       {waFailures.length > 0 && (
-        <div className="bg-[var(--bg2)] border border-red-500/30 rounded-xl px-5 py-4 text-sm text-[var(--text)] space-y-2">
-          <p>
+        // Cerrado por defecto: con muchos avisos empujaba la agenda muy abajo.
+        <details className="bg-[var(--bg2)] border border-red-500/30 rounded-xl px-4 py-3 text-sm text-[var(--text)]">
+          <summary className="cursor-pointer">
             <strong className="text-red-300">
               {waFailures.length} {waFailures.length === 1 ? 'mensaje de WhatsApp no llegó' : 'mensajes de WhatsApp no llegaron'}
             </strong>{' '}
             en los últimos 7 días.
-          </p>
-          <ul className="space-y-2">
+          </summary>
+          <ul className="space-y-2 mt-3 max-h-80 overflow-y-auto">
             {waFailures.map((f, i) => (
               <li key={f.appointmentId ?? i} className="flex flex-wrap items-center justify-between gap-2">
                 <span>
@@ -345,7 +346,7 @@ export default function TurnosView() {
               </li>
             ))}
           </ul>
-        </div>
+        </details>
       )}
 
       {/* Período y filtros */}

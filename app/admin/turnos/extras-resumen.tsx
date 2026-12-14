@@ -18,11 +18,13 @@ export default function ExtrasResumen({
   date,
   quien,
   onQuitado,
+  abierto,
 }: {
   extras: ScheduleExtra[]
   date?: string
   quien: (x: ScheduleExtra) => string
   onQuitado?: () => void
+  abierto?: boolean
 }) {
   const lista = date ? extras.filter((x) => x.extra_date >= date) : extras
   if (lista.length === 0) return null
@@ -43,11 +45,12 @@ export default function ExtrasResumen({
   }
 
   return (
-    <div className="bg-[var(--bg2)] border border-emerald-500/30 rounded-xl px-4 py-3 space-y-2">
-      <p className="text-[0.65rem] font-semibold uppercase tracking-widest text-[var(--text-muted)]">
-        Horarios extra
-      </p>
-      <ul className="space-y-2">
+    // Cerrado por defecto, como "Próximos bloqueos": no empuja la agenda hacia abajo.
+    <details open={abierto} className="bg-[var(--bg2)] border border-emerald-500/30 rounded-xl px-4 py-3">
+      <summary className="cursor-pointer text-xs text-amber-400 hover:text-amber-300">
+        Horarios extra ({lista.length})
+      </summary>
+      <ul className="space-y-2 mt-2 max-h-80 overflow-y-auto">
         {lista.map((x) => (
           <li key={x.id} className="text-sm text-[var(--text)] flex flex-wrap items-center justify-between gap-2">
             <span>
@@ -69,6 +72,6 @@ export default function ExtrasResumen({
           </li>
         ))}
       </ul>
-    </div>
+    </details>
   )
 }
