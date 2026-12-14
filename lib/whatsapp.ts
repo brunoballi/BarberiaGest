@@ -25,11 +25,17 @@ const WA_API = 'https://graph.facebook.com/v21.0'
 
 export class WhatsAppError extends Error {
   readonly status: number
+  /** Código de error de Meta (body.error.code, ej. 190 = token vencido), si vino en la respuesta. */
+  readonly code: number | null
+  /** Texto que dio Meta, sin el prefijo "WhatsApp 400:". */
+  readonly detail: string
 
-  constructor(status: number, detail: string) {
+  constructor(status: number, detail: string, code: number | null = null) {
     super(`WhatsApp ${status}: ${detail}`)
     this.name = 'WhatsAppError'
     this.status = status
+    this.code = code
+    this.detail = detail
   }
 }
 
@@ -149,11 +155,15 @@ export async function sendTemplateMessage(params: {
     // El error real de Meta viene anidado en body.error.message, no en la
     // raíz -- a diferencia de Mercado Pago. Sin este acceso específico,
     // el catch de quien llama solo vería "WhatsApp 400: [object Object]".
+    const metaError =
+      typeof body === 'object' && body !== null && 'error' in body
+        ? (body as { error?: { message?: string; code?: number } }).error
+        : undefined
     const detail =
       typeof body === 'object' && body !== null && 'error' in body
-        ? String((body as { error: { message?: string } }).error?.message ?? JSON.stringify(body))
+        ? String(metaError?.message ?? JSON.stringify(body))
         : String(text).slice(0, 300)
-    throw new WhatsAppError(res.status, detail)
+    throw new WhatsAppError(res.status, detail, typeof metaError?.code === 'number' ? metaError.code : null)
   }
 
   const r = body as { messages?: { id: string }[] }

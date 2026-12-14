@@ -7,6 +7,7 @@
 // ============================================================
 
 import { supabase } from './supabase.client'
+import { evaluarSaludWhatsApp, HEALTH_WINDOW_HOURS, type WhatsAppHealth, type WhatsAppHealthRow } from '@/lib/whatsapp-health'
 
 export type WhatsAppDeliveryStatus = 'accepted' | 'sent' | 'delivered' | 'read' | 'failed'
 export type WhatsAppMessageKind = 'confirmacion' | 'recordatorio' | 'cancelacion' | 'difusion' | 'aviso_barbero'
@@ -129,6 +130,26 @@ export async function getRecentWhatsAppFailures(branchId: string, days = 7): Pro
     })
   }
   return out
+}
+
+/**
+ * ¿Están saliendo los WhatsApp? Mira los envíos de las últimas 24 horas de las sucursales que el admin
+ * puede ver (la base filtra por sucursal) y decide con evaluarSaludWhatsApp. No trae teléfonos.
+ * Si la consulta falla, devuelve "sin corte": una falla acá nunca debe molestar con una falsa alarma.
+ */
+export async function getWhatsAppHealth(): Promise<WhatsAppHealth> {
+  const since = new Date(Date.now() - HEALTH_WINDOW_HOURS * 3600 * 1000).toISOString()
+  const { data, error } = await supabase
+    .from('whatsapp_messages')
+    .select('status, error_code, error_title, created_at')
+    .gte('created_at', since)
+    .order('created_at', { ascending: false })
+    .limit(1000)
+  if (error) {
+    console.warn('[getWhatsAppHealth]', error.message)
+    return { down: false, failures: 0, code: null, title: null, since: null }
+  }
+  return evaluarSaludWhatsApp((data ?? []) as WhatsAppHealthRow[])
 }
 
 /** Corrige el teléfono de un turno con WhatsApp fallido y reenvía la confirmación (solo admins). */

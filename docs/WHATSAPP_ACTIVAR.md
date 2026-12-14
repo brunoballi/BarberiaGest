@@ -30,6 +30,17 @@ Dejar sin definir `TURNERO_AVISOS_BARBERO` hasta probar; con `real` el botón "A
 3. Webhook: en Meta apuntarlo a `/api/whatsapp/webhook` con el verify token; suscribir la cuenta con `/api/whatsapp/suscribir`.
 4. Recordatorios: correr `supabase/pendientes/ACTIVAR_recordatorios_con_pg_cron.sql`.
 
+## Aviso de corte en el panel de inicio
+
+Si los WhatsApp dejan de salir por un motivo de la cuenta (pago pendiente en Meta `131042`, token vencido `190`, plantilla pausada o inexistente, número no registrado, sin conexión con Meta), el panel de inicio del administrador muestra una franja roja: qué pasó, desde cuándo, cuántos mensajes fallaron y, si aplica, el botón a Facturación de Meta.
+
+- Se apaga **sola** cuando vuelve a salir un mensaje bien (`sent`, `delivered` o `read`). No se cierra a mano.
+- Un número sin WhatsApp (`131026`) **no** lo dispara: es un problema de ese cliente, no del sistema.
+- Mira las últimas 24 horas y se actualiza cada 5 minutos. Código: `lib/whatsapp-health.ts` y `app/admin/whatsapp-alert.tsx`; prueba: `node scripts/probar-alerta-whatsapp.mjs`.
+- Los rechazos inmediatos de Meta (que no pasan por el webhook) se anotan en `whatsapp_messages` con un `wamid` que empieza con `local-`.
+- Los avisos que fallaron **no se reintentan solos**: hay que avisar a mano a los clientes de turnos futuros (lista en `/admin/turnos`).
+- Límite conocido: si el webhook de Meta se rompiera (firma inválida), los envíos quedarían en `accepted` y esta alerta no lo vería.
+
 ## 4. Probar
 
 Reservar un turno con tu propio celular desde `/reservar` y mirar la tabla `whatsapp_messages`. Activar una sucursal por vez.
