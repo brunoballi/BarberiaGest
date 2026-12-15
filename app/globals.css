@@ -98,3 +98,17 @@ body {
   color: #52525b;
   font-family: var(--font-geist-sans, Arial, sans-serif);
 }
+
+/* iPhone: el campo de fecha nativo tiene un ancho propio que no se achica y se monta sobre el
+   campo de al lado (Fecha/Hora en los turnos). Sin la apariencia nativa respeta su columna; el
+   selector de fecha se sigue abriendo igual. */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+}
+input[type="date"]::-webkit-date-and-time-value {
+  margin: 0;
+  text-align: left;
+}

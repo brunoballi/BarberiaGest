@@ -59,7 +59,7 @@ export interface AgendaAppointment {
   barber_id: string
   barber_name: string
   client_name: string
-  client_phone: string
+  client_phone: string | null // null en los turnos que carga el barbero
   starts_at: string
   ends_at: string
   status: AppointmentStatus
@@ -470,19 +470,14 @@ export async function getBarberAgenda(date: string): Promise<BarberAgendaAppoint
  */
 export async function createAppointmentBarber(params: {
   clientName: string
-  clientPhone: string
   startsAt: string
   serviceIds: string[]
-  clientEmail?: string | null
-  notes?: string | null
 }): Promise<{ id: string; reference: string }> {
   const { data, error } = await supabase.rpc('create_appointment_barber', {
     p_client_name: params.clientName,
-    p_client_phone: params.clientPhone,
+    p_client_phone: null, // el barbero no carga teléfono (migración 116)
     p_starts_at: params.startsAt,
     p_service_ids: params.serviceIds,
-    p_client_email: params.clientEmail ?? null,
-    p_notes: params.notes ?? null,
   })
   if (error) throw new Error(error.message)
   const row = (data as { id: string; reference: string }[])[0]

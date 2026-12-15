@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { TextInput } from '@/app/components/text-input'
-import { PhoneInput } from '@/app/components/phone-input'
 import type { ServiceCatalog } from '@/lib/supabase/database.types'
 import {
   getBarberAgenda,
@@ -489,7 +488,8 @@ function AppointmentCard({
   onCancel: (a: BarberAgendaAppointment) => void
 }) {
   const activo = appt.status === 'reservado' || appt.status === 'llego'
-  const puedeAvisar = motivoNoAvisable(appt) === null
+  // Los turnos que carga el barbero no tienen teléfono: no hay a quién avisarle.
+  const puedeAvisar = appt.source !== 'barbero' && motivoNoAvisable(appt) === null
   const [avisoAbierto, setAvisoAbierto] = useState(false)
   const [avisando, setAvisando] = useState(false)
   const [avisoResultado, setAvisoResultado] = useState<string | null>(null)
@@ -655,8 +655,8 @@ function EditAppointmentModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 py-6 overflow-y-auto">
-      <div className="bg-zinc-900 border border-zinc-700 rounded-2xl w-full max-w-lg p-6 space-y-4 animate-fadein max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-3 sm:px-4 py-6 overflow-y-auto">
+      <div className="bg-zinc-900 border border-zinc-700 rounded-2xl w-full min-w-0 max-w-lg p-4 sm:p-6 space-y-4 animate-fadein max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between">
           <h3 className="text-white font-bold text-base">Editar turno</h3>
           <button onClick={onClose} className="icon-btn"><span className="text-lg leading-none">✕</span></button>
@@ -684,16 +684,16 @@ function EditAppointmentModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
             <div>
               <p className="section-label mb-1">Fecha</p>
               <input type="date" value={date} onChange={(e) => setDate(e.target.value)}
-                className="w-full bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
+                className="w-full h-10 bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
             </div>
             <div>
               <p className="section-label mb-1">Hora</p>
               <TimeSelect value={time} onChange={(v) => setTime(v)}
-                className="w-full bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
+                className="w-full h-10 bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
             </div>
           </div>
 
@@ -724,12 +724,9 @@ function NewAppointmentModal({
   onCreated: () => void
 }) {
   const [clientName, setClientName] = useState('')
-  const [clientPhone, setClientPhone] = useState('')
-  const [clientEmail, setClientEmail] = useState('')
   const [selectedServices, setSelectedServices] = useState<string[]>([])
   const [date, setDate] = useState(defaultDate)
   const [time, setTime] = useState('10:00')
-  const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [reference, setReference] = useState<string | null>(null)
@@ -744,9 +741,9 @@ function NewAppointmentModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!clientName.trim() || !clientPhone.trim()) {
-      setErr('Nombre y teléfono son obligatorios')
-      void errorDialog('Nombre y teléfono son obligatorios')
+    if (!clientName.trim()) {
+      setErr('El nombre del cliente es obligatorio')
+      void errorDialog('El nombre del cliente es obligatorio')
       return
     }
     if (selectedServices.length === 0) {
@@ -764,11 +761,8 @@ function NewAppointmentModal({
     try {
       const result = await createAppointmentBarber({
         clientName: clientName.trim(),
-        clientPhone: clientPhone.trim(),
-        clientEmail: clientEmail.trim() || null,
         startsAt,
         serviceIds: selectedServices,
-        notes: notes.trim() || null,
       })
       setReference(result.reference)
     } catch (e) {
@@ -782,7 +776,7 @@ function NewAppointmentModal({
 
   if (reference) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 py-6 overflow-y-auto" onClick={onCreated}>
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-3 sm:px-4 py-6 overflow-y-auto" onClick={onCreated}>
         <div className="bg-zinc-900 border border-zinc-700 rounded-2xl w-full max-w-lg p-6 text-center space-y-3 animate-fadein" onClick={(e) => e.stopPropagation()}>
           <p className="text-emerald-400 text-2xl">✓</p>
           <h3 className="text-white font-bold text-lg">Turno agendado</h3>
@@ -799,33 +793,17 @@ function NewAppointmentModal({
     // Sin cierre por clic afuera: el formulario puede estar a medio cargar y
     // perderlo por un clic al costado es el peor final posible. Se sale con la
     // X o con Cancelar, que son explícitos.
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 py-6 overflow-y-auto">
-      <div className="bg-zinc-900 border border-zinc-700 rounded-2xl w-full max-w-lg p-6 space-y-4 animate-fadein max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-3 sm:px-4 py-6 overflow-y-auto">
+      <div className="bg-zinc-900 border border-zinc-700 rounded-2xl w-full min-w-0 max-w-lg p-4 sm:p-6 space-y-4 animate-fadein max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between">
           <h3 className="text-white font-bold text-base">Nuevo turno</h3>
           <button onClick={onClose} className="icon-btn"><span className="text-lg leading-none">✕</span></button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <p className="section-label mb-1">Cliente *</p>
-              <TextInput placeholder="Nombre y apellido" value={clientName} onChange={setClientName} className="client-name-input" maxLength={60} />
-            </div>
-            <div>
-              <p className="section-label mb-1">Teléfono *</p>
-              <PhoneInput
-                value={clientPhone}
-                onChange={setClientPhone}
-                className="client-name-input"
-                hintClassName="text-zinc-500 text-xs mt-1"
-              />
-            </div>
-          </div>
-
           <div>
-            <p className="section-label mb-1">Email (opcional)</p>
-            <TextInput placeholder="" value={clientEmail} onChange={setClientEmail} className="client-name-input" />
+            <p className="section-label mb-1">Cliente *</p>
+            <TextInput placeholder="Nombre y apellido" value={clientName} onChange={setClientName} className="client-name-input" maxLength={60} />
           </div>
 
           <div>
@@ -843,22 +821,17 @@ function NewAppointmentModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
             <div>
               <p className="section-label mb-1">Fecha</p>
               <input type="date" value={date} onChange={(e) => setDate(e.target.value)}
-                className="w-full bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
+                className="w-full h-10 bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
             </div>
             <div>
               <p className="section-label mb-1">Hora</p>
               <TimeSelect value={time} onChange={(v) => setTime(v)}
-                className="w-full bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
+                className="w-full h-10 bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
             </div>
-          </div>
-
-          <div>
-            <p className="section-label mb-1">Notas (opcional)</p>
-            <TextInput placeholder="" value={notes} onChange={setNotes} className="client-name-input" maxLength={120} />
           </div>
 
           {err && <p className="text-red-400 text-sm">{err}</p>}
@@ -1007,8 +980,8 @@ function BlockScheduleModal({
   return (
     // Sin cierre por clic afuera: hay un formulario cargado y perderlo por un
     // clic al costado obliga a rehacerlo. Se sale con la X o con Cancelar.
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 py-6 overflow-y-auto">
-      <div className="bg-zinc-900 border border-zinc-700 rounded-2xl w-full max-w-lg p-6 space-y-4 animate-fadein max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-3 sm:px-4 py-6 overflow-y-auto">
+      <div className="bg-zinc-900 border border-zinc-700 rounded-2xl w-full min-w-0 max-w-lg p-4 sm:p-6 space-y-4 animate-fadein max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between">
           <h3 className="text-white font-bold text-base">{editing ? 'Editar bloqueo' : 'Bloquear horario'}</h3>
           <button onClick={onClose} className="icon-btn"><span className="text-lg leading-none">✕</span></button>
@@ -1048,7 +1021,7 @@ function BlockScheduleModal({
               <div>
                 <p className="section-label mb-1">Fecha</p>
                 <input type="date" value={date} onChange={(e) => { setDate(e.target.value); resetConflicts() }}
-                  className="w-full bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
+                  className="w-full h-10 bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
               </div>
 
               {!editing && (
@@ -1056,7 +1029,7 @@ function BlockScheduleModal({
                   <div>
                     <p className="section-label mb-1">Repetir</p>
                     <select value={repeat} onChange={(e) => { setRepeat(Number(e.target.value) as 0 | 1 | 7); resetConflicts() }}
-                      className="w-full bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500">
+                      className="w-full h-10 bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500">
                       <option value={0}>No se repite</option>
                       <option value={1}>Todos los días</option>
                       <option value={7}>Cada semana</option>
@@ -1066,7 +1039,7 @@ function BlockScheduleModal({
                     <div>
                       <p className="section-label mb-1">Hasta el día</p>
                       <input type="date" required min={date} value={until} onChange={(e) => setUntil(e.target.value)}
-                        className="w-full bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
+                        className="w-full h-10 bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
                     </div>
                   )}
                 </div>
@@ -1078,16 +1051,16 @@ function BlockScheduleModal({
               </label>
 
               {!allDay && (
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
                   <div>
                     <p className="section-label mb-1">Desde</p>
                     <TimeSelect value={startTime} onChange={(v) => { setStartTime(v); resetConflicts() }}
-                      className="w-full bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
+                      className="w-full h-10 bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
                   </div>
                   <div>
                     <p className="section-label mb-1">Hasta</p>
                     <TimeSelect value={endTime} onChange={(v) => { setEndTime(v); resetConflicts() }}
-                      className="w-full bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
+                      className="w-full h-10 bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
                   </div>
                 </div>
               )}
