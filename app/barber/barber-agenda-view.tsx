@@ -509,6 +509,7 @@ function AppointmentCard({
       else if (json.prueba) setAvisoResultado('Modo prueba: todo en orden, pero no se envió nada')
       else if (json.reason === 'ya_enviado') setAvisoResultado('Ya le avisaste a este cliente')
       else if (json.reason === 'todavia_no') setAvisoResultado('Todavía es pronto para avisar')
+      else if (json.reason === 'telefono_invalido') setAvisoResultado('Este turno no tiene un teléfono válido cargado, no se puede avisar')
       else if (json.reason === 'not_configured' || json.reason === 'sucursal_sin_numero') setAvisoResultado('El WhatsApp de la sucursal todavía no está configurado')
       else setAvisoResultado(json.error ?? 'No se pudo enviar el mensaje')
       setAvisoAbierto(false)
@@ -744,9 +745,9 @@ function NewAppointmentModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!clientName.trim() || !clientPhone.trim()) {
-      setErr('Nombre y teléfono son obligatorios')
-      void errorDialog('Nombre y teléfono son obligatorios')
+    if (!clientName.trim()) {
+      setErr('El nombre del cliente es obligatorio')
+      void errorDialog('El nombre del cliente es obligatorio')
       return
     }
     if (selectedServices.length === 0) {
@@ -764,7 +765,7 @@ function NewAppointmentModal({
     try {
       const result = await createAppointmentBarber({
         clientName: clientName.trim(),
-        clientPhone: clientPhone.trim(),
+        clientPhone: clientPhone.trim() || null,
         clientEmail: clientEmail.trim() || null,
         startsAt,
         serviceIds: selectedServices,
@@ -813,7 +814,7 @@ function NewAppointmentModal({
               <TextInput placeholder="Nombre y apellido" value={clientName} onChange={setClientName} className="client-name-input" maxLength={60} />
             </div>
             <div>
-              <p className="section-label mb-1">Teléfono *</p>
+              <p className="section-label mb-1">Teléfono (opcional)</p>
               <PhoneInput
                 value={clientPhone}
                 onChange={setClientPhone}

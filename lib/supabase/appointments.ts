@@ -59,7 +59,7 @@ export interface AgendaAppointment {
   barber_id: string
   barber_name: string
   client_name: string
-  client_phone: string
+  client_phone: string | null
   starts_at: string
   ends_at: string
   status: AppointmentStatus
@@ -470,7 +470,8 @@ export async function getBarberAgenda(date: string): Promise<BarberAgendaAppoint
  */
 export async function createAppointmentBarber(params: {
   clientName: string
-  clientPhone: string
+  /** Opcional: sin teléfono el turno se agenda igual, pero no recibe WhatsApp. */
+  clientPhone?: string | null
   startsAt: string
   serviceIds: string[]
   clientEmail?: string | null
@@ -478,7 +479,7 @@ export async function createAppointmentBarber(params: {
 }): Promise<{ id: string; reference: string }> {
   const { data, error } = await supabase.rpc('create_appointment_barber', {
     p_client_name: params.clientName,
-    p_client_phone: params.clientPhone,
+    p_client_phone: params.clientPhone?.trim() || null,
     p_starts_at: params.startsAt,
     p_service_ids: params.serviceIds,
     p_client_email: params.clientEmail ?? null,
