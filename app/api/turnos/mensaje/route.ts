@@ -31,7 +31,7 @@ interface TurnoParaAviso {
   status: string
   starts_at: string
   reference: string
-  client: { full_name: string; phone: string | null } | null
+  client: { full_name: string; phone: string } | null
   branch: { name: string; whatsapp_phone: string | null } | null
 }
 
