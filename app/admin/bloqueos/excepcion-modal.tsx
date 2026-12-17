@@ -1,12 +1,14 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   createScheduleExceptionSeries,
   createScheduleExtra,
+  getScheduleExceptions,
   type SeriesResult,
 } from '@/lib/supabase/appointments'
-import type { Profile } from '@/lib/supabase/database.types'
+import { getMyBranches } from '@/lib/supabase/supabase.client'
+import type { Branch, Profile } from '@/lib/supabase/database.types'
 import { alertDialog, errorDialog } from '@/lib/confirm-dialog'
 import TimeSelect from '@/app/components/time-select'
 
@@ -56,9 +58,71 @@ export default function ExcepcionModal({
   const [motivo, setMotivo] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  const [sucursales, setSucursales] = useState<Branch[]>([])
+  const [enTodas, setEnTodas] = useState(false)
+
+  // Si falla, simplemente no se ofrece "todas": la sucursal de la pantalla se puede cargar igual.
+  useEffect(() => { void getMyBranches().then(setSucursales).catch(() => {}) }, [])
 
   const esExtra = tipo === 'extra'
   const conHoras = esExtra || !todoElDia
+  // Solo con "todos los barberos": un barbero puntual es de una sola sucursal.
+  const puedeTodas = esExtra && barberId === '' && sucursales.length > 1
+
+  /** Cuántos bloqueos quedan adentro del horario extra: siguen valiendo, y conviene que el admin lo sepa. */
+  async function contarBloqueos(ids: string[]): Promise<number> {
+    try {
+      const listas = await Promise.all(ids.map((id) => getScheduleExceptions(id, fecha)))
+      return listas.flat().filter((x) =>
+        x.exception_date === fecha
+        && (!barberId || x.barber_id === null || x.barber_id === barberId)
+        && (x.closed_all_day || !x.start_time || !x.end_time
+          || (x.start_time.slice(0, 5) < fin && x.end_time.slice(0, 5) > desde))).length
+    } catch {
+      return 0   // el horario ya se guardó: no poder contar no es un error
+    }
+  }
+
+  /**
+   * Carga el horario extra en la sucursal de la pantalla o en todas las del admin, y arma el aviso.
+   * Cada sucursal se guarda por separado: si una falla, las otras quedan cargadas y se dice cuál no.
+   */
+  async function habilitarExtra(): Promise<string | null> {
+    const destinos = puedeTodas && enTodas ? sucursales : [{ id: branchId, name: '' }]
+    const ids: string[] = []
+    const cargadas: string[] = []
+    const fallidas: string[] = []
+    for (const s of destinos) {
+      try {
+        const n = await createScheduleExtra({
+          branchId: s.id,
+          date: fecha,
+          startTime: desde,
+          endTime: fin,
+          barberId: barberId || null,
+          slotMinutes: Number(cada),
+          reason: motivo.trim() || null,
+        })
+        ids.push(s.id)
+        cargadas.push(`${s.name} (${n} ${n === 1 ? 'barbero' : 'barberos'})`)
+      } catch (er) {
+        if (destinos.length === 1) throw er
+        fallidas.push(`${s.name}: ${er instanceof Error ? er.message : 'no se pudo guardar'}`)
+      }
+    }
+    if (ids.length === 0) throw new Error(fallidas.join(' · '))
+
+    const avisos: string[] = []
+    if (destinos.length > 1) avisos.push(`Cargado en ${cargadas.join(', ')}.`)
+    if (fallidas.length > 0) avisos.push(`NO se cargó en ${fallidas.join(' · ')}.`)
+    const bloqueos = await contarBloqueos(ids)
+    if (bloqueos > 0) {
+      avisos.push(bloqueos === 1
+        ? 'Hay 1 bloqueo dentro de ese horario: esa franja sigue sin poder reservarse.'
+        : `Hay ${bloqueos} bloqueos dentro de ese horario: esas franjas siguen sin poder reservarse.`)
+    }
+    return avisos.length > 0 ? avisos.join('\n\n') : null
+  }
 
   async function guardar(e: React.FormEvent) {
     e.preventDefault()
@@ -68,15 +132,8 @@ export default function ExcepcionModal({
     setErr(null)
     try {
       if (esExtra) {
-        await createScheduleExtra({
-          branchId,
-          date: fecha,
-          startTime: desde,
-          endTime: fin,
-          barberId: barberId || null,
-          slotMinutes: Number(cada),
-          reason: motivo.trim() || null,
-        })
+        const aviso = await habilitarExtra()
+        if (aviso) await alertDialog({ title: 'Horario extra', message: aviso })
       } else {
         const r = await createScheduleExceptionSeries({
           branchId,
@@ -127,7 +184,7 @@ export default function ExcepcionModal({
         </div>
         <p className="text-xs text-[var(--text-muted)]">
           {esExtra
-            ? 'Abre turnos en una fecha puntual fuera de lo habitual, aunque la sucursal esté cerrada a esa hora.'
+            ? 'Abre turnos en una fecha puntual fuera de lo habitual, aunque la sucursal esté cerrada a esa hora. Si hay bloqueos en ese horario, esas franjas siguen sin reservarse.'
             : 'Deja de tomar turnos en esas fechas.'}{' '}
           Los horarios habituales no cambian.
         </p>
@@ -139,6 +196,13 @@ export default function ExcepcionModal({
             {barbers.map((b) => <option key={b.id} value={b.id}>{b.full_name}</option>)}
           </select>
         </div>
+
+        {puedeTodas && (
+          <label className="flex items-center gap-2 cursor-pointer select-none">
+            <input type="checkbox" checked={enTodas} onChange={(e) => setEnTodas(e.target.checked)} className="w-4 h-4 accent-amber-500" />
+            <span className="text-sm text-[var(--text)]">En todas mis sucursales ({sucursales.length})</span>
+          </label>
+        )}
 
         <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
           <div>
